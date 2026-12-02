@@ -1,0 +1,16 @@
+const puppeteer=require(process.env.PUPPETEER_CORE||'/tmp/pt/node_modules/puppeteer-core'),serve=require('./serve.js'),fs=require('fs');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const srv=await serve(8800+Math.floor(Math.random()*90));
+const br=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--user-data-dir='+fs.mkdtempSync('/tmp/pq-')]});
+const pg=await br.newPage();await pg.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+pg.on('pageerror',e=>console.log('PAGEERR',e.message));
+await pg.goto('http://127.0.0.1:'+srv.address().port+'/');await pg.waitForSelector('body[data-ready]');
+await pg.screenshot({path:'/tmp/p0-home.png'});
+await pg.tap('#newBoard');await pg.waitForSelector('#board');await sleep(600);
+await pg.screenshot({path:'/tmp/p1-board.png'});
+const rep=await pg.evaluate(()=>{const out=[];document.querySelectorAll('button,[role=button],.tool,.pill,input,select').forEach(e=>{const r=e.getBoundingClientRect();if(!r.width||!r.height)return;const cs=getComputedStyle(e);if(cs.visibility==='hidden')return;
+ const bad=[];if(r.right>innerWidth+1||r.left<-1||r.bottom>innerHeight+1||r.top<-1)bad.push('offscreen');if(Math.min(r.width,r.height)<32)bad.push('small');
+ if(bad.length)out.push((e.id||e.className||e.tagName)+' '+Math.round(r.left)+','+Math.round(r.top)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' '+bad)});
+ return {sw:document.documentElement.scrollWidth,sh:document.documentElement.scrollHeight,vp:document.querySelector('meta[name=viewport]')?.content,out}});
+console.log(JSON.stringify(rep,null,1));
+await br.close();srv.close()})();
