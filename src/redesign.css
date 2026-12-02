@@ -115,3 +115,18 @@ html[dir="rtl"] .card .name { padding-right: 0; padding-left: 28px; }
 /* timer: a per-second rebuild must not replay the pop-in animation, and digits keep one width so the time does not shift */
 .timerpanel.noanim { animation: none; }
 .timerpanel .tptime, .timerpanel .tpd { font-variant-numeric: tabular-nums; }
+
+/* Phone widths (<= 520px): top bar and bottom toolbar must fit and stay tappable */
+@media (max-width: 520px) {
+  .topbar { padding: 0 4px; gap: 0; }
+  .topbar #bNameTxt { max-width: 22vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar #bPresent { padding: 0 8px; min-width: 36px; }
+  .topbar #bPresent .lbl, .topbar #bPresent > span:not(:first-child) { display: none; }
+  .topbar .vdiv { margin: 0 2px; }
+  .toolgroup { left: 4px; right: 4px; transform: none; gap: 4px; bottom: max(8px, env(safe-area-inset-bottom)); }
+  .toolgroup .maintools { flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+  .toolgroup .maintools::-webkit-scrollbar { display: none; }
+  .toolgroup .maintools .fb { flex: 0 0 38px; }
+  .menu.moregrid { grid-auto-rows: 82px; max-height: calc(100vh - 120px); overflow-y: auto; }
+  .menu.moregrid .mi { height: 82px; }
+}
