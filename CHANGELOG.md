@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.2
 
 - New: command palette. Press Ctrl+K (or More > Search commands on a phone) and type to run any toolbar or More-menu command.
 - Fix: phone layout. Added the viewport meta tag, and the top bar and bottom toolbar now fit a 390px screen.
