@@ -1,0 +1,11 @@
+const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'), { rollingBackup } = require('../backup');
+const d = fs.mkdtempSync(path.join(os.tmpdir(), 'wbb-')), f = path.join(d, 'boards.json'); fs.writeFileSync(f, '{"a":1}');
+const H = 3600e3; let t = 1e12;
+assert(rollingBackup(f, t), 'first backup made');
+assert(!rollingBackup(f, t + 60e3), 'no second backup within an hour');
+for (let i = 1; i <= 30; i++) rollingBackup(f, t + i * 2 * H);
+const n = fs.readdirSync(path.join(d, 'backups'));
+assert.strictEqual(n.length, 24, 'keeps only 24, got ' + n.length);
+assert(!n.includes('boards-' + String(t).padStart(14, '0') + '.json'), 'oldest removed');
+assert.strictEqual(fs.readFileSync(path.join(d, 'backups', n.sort().pop()), 'utf8'), '{"a":1}');
+console.log('backup tests passed');

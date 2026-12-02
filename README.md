@@ -1,0 +1,215 @@
+# Tabasheer (تباشير) - an offline teaching and diagram tool
+
+> Tabasheer is derived from [AbdulRahman-Whale/WhiteBoard_Clone](https://github.com/AbdulRahman-Whale/WhiteBoard_Clone).
+
+
+An offline whiteboard for teachers, students and researchers, for any language. Pen, touch, shapes and a large diagram library, with first-class right-to-left (Arabic) support. Built with Electron and plain JavaScript, no framework.
+
+The name Tabasheer is final (set in one place, `src/brand.js`). The installer file name `Whiteboard-Setup-<version>.exe`, the data folder `Whiteboard` and the package id are kept as they are on purpose, so existing installs keep their boards and the updater keeps working.
+
+Current version: **1.2.5** (this branch adds the features below on top of it).
+
+## What the improvements branch adds
+
+| Area | What you get | Where |
+|---|---|---|
+| Diagram library | 270 original symbols: network, servers, IoT, sensors, actuators, UML, crypto and ledger basics | `src/devices.js` |
+| Export | PNG, JPG, SVG, PDF; fixed-size paper figure mode (IEEE, Elsevier/Springer, A4, custom), pt line widths, minimum text size, embedded fonts, vector equations | `src/svgexport.js`, export dialog |
+| Editing | Recolour any selection, align and distribute, panel labels (a)(b)(c), colour-blind safe palettes, line and arrowhead styles | `src/app.js` |
+| Templates | 23 diagram templates: protocol sequences, UML class, ER, org chart, mind map, topologies, 3-tier, SDN, OSI, TCP/IP, scale bar, legend | `src/templates.js` |
+| Text to diagram | Mermaid flowchart and sequence import with auto-layout, and board to text | `src/mermaid.js` |
+| Paper editor | Visual and LaTeX source panes, two-way sync, 15 templates, .tex/.bib/zip export, .tex import, optional TeX engine for PDF | `src/doc-core.js`, `src/doc-ui.js`, `texengine.js` |
+| Slides | Blue 16:9 frames on the board, slideshow with pan-and-zoom, fade or cut transitions, arrow keys | `src/slides.js` |
+| Teaching calculators | IPv4 subnetting, CPU scheduling Gantt charts, truth tables | `src/cs-tools.js` |
+
+### Paper editor and the TeX engine
+The editor turns the document into LaTeX live and back. Unknown LaTeX is kept as raw blocks, never dropped (see `tests/doc-roundtrip.js` for the numbers). PDF compile needs a TeX engine, which is a separate optional install and is not bundled: [Tectonic](https://github.com/tectonic-typesetting/tectonic) (MIT, small), [TeX Live](https://tug.org/texlive/) or [MiKTeX](https://miktex.org/download). The editor detects what is installed and links only to official download pages.
+
+### Tests
+```
+node tests/doc-roundtrip.js   # LaTeX round trip: parse, serialize, compare
+node tests/cs-tools.js        # subnet, scheduling and logic against textbook results
+node test/run-tests-backup.js && node test/run-tests-sanitize.js
+```
+Continuous integration: a ready workflow is in `docs/ci-workflow.yml`. Copy it to `.github/workflows/ci.yml` (a token without the `workflow` scope cannot push that path).
+
+### Licences
+Original code and artwork unless listed in `NOTICE-ICONS.md` (fonts SIL OFL, MathJax Apache-2.0, KaTeX MIT, and so on). See `CONTRIBUTING.md` before adding third-party code or assets.
+
+---
+
+## Original feature list (1.2.5)
+
+**Drawing and inking**
+- Pen with 15 ink colours and 10 thickness levels
+- Highlighter with 15 colours and 10 thickness levels
+- Eraser with partial-stroke and whole-stroke modes, plus a 1–10 size slider
+- Straight line: hold Shift while inking
+- Laser pointer with a smooth, single-pass trail
+- Ruler that rotates with the mouse wheel and snaps ink to its edge
+- Optional "Enhance inked shapes": a rough rectangle, ellipse, triangle or line drawn with the pen is replaced by a clean shape
+
+**Objects on the board**
+- Sticky notes with 12 colours and a note grid layout
+- 10 shapes (rectangle, oval, triangle, pentagon, block arrow, parallelogram, diamond, tube, star, hexagon) with 13 fill and 13 outline colours
+- 5 line kinds: line, straight arrow, double arrow, dashed line, elbow connector
+- Connectors glue to shapes: drop an end on a shape and it follows that shape when it moves or resizes
+- Text boxes with font size, bold, and text styles (including the bundled Dune Rise font)
+- Images: insert an image or paste one from the clipboard, then drag a corner to resize with the aspect kept
+- Alt text on images and lines
+- Reactions (8 emoji) and comments that stay on the board
+- Bring to front, send to back, lock
+
+**Selection and editing**
+- Click, marquee, and lasso selection
+- Shift-click to add to or remove from a selection
+- Group selection with a frame and corner handles; a corner drag scales everything in the group together
+- Alignment guides: while you move or resize an object, edges and centres snap to other objects with blue dotted guides; hold Alt to move without snapping
+- Equal-spacing arrows when a gap matches another gap
+- Undo and redo (Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z)
+- Duplicate, copy, paste, delete, select all
+
+**Boards and gallery**
+- Home gallery with board cards, rename and delete
+- 22 built-in templates across 9 categories (brainstorming, problem solving, design and research, strategy, project planning, games, retrospectives, workshops, learning), with template search and your own saved templates
+- Board background: none, dots, lines, diagonal grid, grid, plus a few larger variants; optional default background for new boards
+
+**Timer and presenting**
+- Timer with minute and second inputs, start, pause and stop, +1 / −1 minute, a ring that turns orange at half time and red at a quarter left, an alarm sound, and a reset to 05:00
+- Present full screen (F11)
+
+**Import and export**
+- Export as PNG
+- Export as PDF (one A4 page, landscape or portrait to match the board, whole board as one high-resolution picture)
+- Save the board as a `.whiteboard.json` file and open it again on another machine
+- Import a PDF: up to 60 pages, with a page picker; each page becomes a board image. Password-protected PDFs ask for the password locally and it is never stored
+- Insert a text or code file: it becomes a text card on the board (first 1500 characters)
+
+**Input**
+- Mouse, pen, touchpad and touchscreen
+- Two-finger pan and pinch-zoom from any tool; a 12 px dead zone stops a plain pan from zooming
+- One finger draws with the pen; one finger pans with the Hand tool
+- Space+drag, middle-drag or right-drag to pan
+- Ctrl+wheel or pinch to zoom, Shift+wheel to pan sideways, optional plain-wheel zoom in Settings
+
+## Requirements
+Windows 10 or newer, 64-bit.
+
+## Run from source
+`npm ci`, then `npm start`. (`npm ci` also copies PDF.js into `src/vendor`.)
+
+## Releases folder
+Build output is collected in `Releases/`. On Windows, `build.bat` copies `Whiteboard-Setup-1.2.5.exe` there after the build. On Linux, run `npm run dist:linux` and then `npm run release:collect`; that copies the AppImage and deb from `dist/` into `Releases/` (it also copies a Setup exe if one is in `dist/`).
+The files in `Releases/` are gitignored (only `.gitkeep` is tracked). They belong on GitHub Releases, not in commits: create a release with tag `v1.2.5` in AbdulRahman-Whale/WhiteBoard_Clone and attach the files. The updater looks for the asset named `Whiteboard-Setup-<version>.exe` on Windows and for `.AppImage` / `.deb` on Linux.
+
+## Build the installer
+Needs Node.js 22.12 or newer and NSIS 3.13 or newer (https://nsis.sourceforge.io/Download). 3.13 is the minimum this project chose: CVE-2023-37378 was fixed in NSIS 3.09 (https://security-tracker.debian.org/tracker/CVE-2023-37378), and 3.13 is the version used for the tested build. The build script refuses anything older; it reads the version from `makensis -VERSION`, and a self-compiled makensis that prints a date can be declared with `NSIS_VERSION_ASSERT=3.13`).
+1. `npm ci` (uses the committed `package-lock.json`; all dev dependencies are pinned to exact versions).
+2. Set `MAKENSIS` to the full path of `makensis.exe` if it is not in `%ProgramFiles(x86)%\NSIS` or on PATH.
+3. `npm run dist` (or double-click `build.bat`, which does steps 1 to 3). Output: `dist\Whiteboard-Setup-1.2.5.exe`.
+
+What `npm run dist` does: `electron-builder --win dir --x64` creates `dist\win-unpacked`; `scripts/after-pack.js` gives `Whiteboard.exe` the app icon and version text (pure JS, `resedit`); `makensis` then builds the installer (called without a shell, so folder names with spaces work) from `installer/whiteboard.nsi` with `installer/icon.ico`. electron-builder's own NSIS target is not used.
+Internet is needed for: `npm ci`, the Electron binary download on the first build (electron-builder caches it), and installing NSIS. There is no offline build from a clean machine. The finished app needs no internet except for the optional update check.
+The icon files (`build/icon.ico`, `installer/icon.ico`, `src/icon.png`) are included as files; `scripts/make-icon.js` regenerates them from `src/icon.png`. The icon generator for toolbar artwork and captured web reference data are not part of this source.
+
+`npm audit` on the full dev tree reports 15 advisories (moderate/high) in build and test tooling (electron-builder, puppeteer-core and their dependencies); `npm audit --omit=dev` reports 0. None of that tooling is shipped in the installed app (it contains Electron, the app files and PDF.js). Run the build and tests on a machine you trust, and do not point the test browser at untrusted pages.
+
+## Tests (Linux-run)
+`npm test` runs the headless Chrome UI suites (set `CHROME` to a Chrome path). Suite 27 (PDF export) also needs poppler-utils (`pdfinfo`, `pdftoppm`, `pdftotext`) and Python with Pillow. Not in that list: suite 10 (PDF; needs fixture PDFs made with reportlab and qpdf), suite 18 (run under a virtual display such as xvfb) and `node test/electron-smoke.js` (real Electron: persistence, corrupt-file recovery, network audit; also needs a display on Linux). Passing tests show regressions against our own expectations. They are not proof of parity with Microsoft Whiteboard or of anything on Windows.
+
+## Shortcuts
+Alt+W pen, Alt+A arrow ink, Alt+Shift+A double arrow, Alt+H highlighter, Alt+X eraser, Shift while inking = straight line, Ctrl+Z / Ctrl+Y undo and redo, Ctrl+D duplicate, Ctrl+C / Ctrl+V, Delete, Ctrl+A, Space+drag or middle/right drag = pan. Wheel or two-finger scroll = pan, Ctrl+wheel or pinch = zoom (Settings > "Mouse wheel zooms" makes a plain wheel zoom, for a mouse).
+
+## Export
+Text style also offers Dune Rise (bundled, SIL Open Font License, Latin only). Settings > Export: Export as PDF, Export as image (PNG), Save board as file, Open board file. The PDF is one A4 page, landscape or portrait to match the board's shape, with a 24 pt margin. The whole board plus padding is rendered as one lossless picture and placed at natural size (shrunk only if it does not fit, centred), so Arabic and other text look exactly as on screen but are NOT selectable or searchable in the PDF. The picture is rendered at up to 4 px per board unit (about 384 dpi at 100%; was 2 px per unit), capped at 8192 px on the long side and about 36 million pixels, so very large boards get fewer pixels per unit. It is still a picture, not vector: zooming in far enough in a PDF viewer will still show pixels. Empty boards are not exported. In the app the file goes through the normal Save As dialog. Checked on Linux with poppler (page size, parse, rendered pixels, margins) and through a real Electron run (menu click, download, file on disk, parsed and rendered); not opened in Windows PDF viewers, and the real Save As dialog itself was not clicked (the test sets `WB_TEST_DOWNLOAD_DIR` to skip it).
+
+## Documents
+PDF files import as one image per page (first 30 pages, raster, long side capped at 3000 px, offline via PDF.js; password-protected PDFs ask locally and the password is never stored). Text files become a text-preview card. Word, PowerPoint and Excel are NOT imported (placeholder card only).
+
+## Updates and publishing (1.2.5)
+The app is offline except for one thing: an update check. At start (switch it off in Settings > "Check for updates at start") and on Settings > "Check for updates", the app asks the public Releases of `AbdulRahman-Whale/WhiteBoard_Clone` (set in `update-config.json`) whether a newer version exists. Only the main process does this, only toward api.github.com and the release download hosts, with a plain GET and no data from your boards. If the Release is newer it asks "Update now / Later". Update now downloads the one file `Whiteboard-Setup-<version>.exe` from that repository's own Release, and refuses to install it unless its size and the SHA-256 GitHub publishes for it match (a Release without that digest is not installed automatically). It saves your boards, starts the installer (no shell, no arguments) and closes only if Windows really started it; on any failure it stays open, shows the reason and you can retry. Failures stay silent at start. The installer is not code-signed, so Windows shows an unknown publisher. Install only a file that came from your own Release (the app has just checked it); do not turn off Windows protection to get past a warning. The page itself still has no network access.
+
+On Linux the check is the same, against the same repository and the same Releases, but the app never downloads or runs an installer: `update-config.json` has a `platforms.linux` entry (`openReleasePage: true`, matching `*.AppImage` and `*.deb`). When a newer Release exists the prompt offers "Open download page", which opens that Release's github.com page in the system browser, and you download the AppImage or .deb yourself. The download/install steps do nothing on this path. A config without a `platforms` section behaves exactly as older versions did (the Windows flow on every platform).
+
+Publish a new version (needs Node.js, Git and the GitHub CLI; run `gh auth login` once, browser sign-in, no token to paste):
+1. Raise `version` in `package.json`, run `npm run dist`.
+2. `node scripts/publish-release.js https://github.com/AbdulRahman-Whale/WhiteBoard_Clone.git` (or `publish.bat <url>`; it needs the URL as an argument, it does not ask). If you unzipped the combined download, the Setup exe sits next to the source folder, so add `--setup ..\Whiteboard-Setup-1.2.5.exe` (on Windows). Add `--dry-run` first to see the plan; nothing on GitHub changes. It shows a plan first (new files, existing files it would overwrite, untouched files) and waits for you to type `yes` (or pass `--yes`). It never deletes files that are in the repository but not part of the app and never forces a push; if the repository changed meanwhile, it stops. It pushes the source (no node_modules, dist or captured reference data; an existing repository README.md is overwritten, and the old one stays in git history) and creates Release `v<version>` with TWO files: `Whiteboard-Setup-<version>.exe` and `Whiteboard-Source-<version>.zip` (built by the script itself, no zip tool needed). It refuses to reuse an existing tag and requires the tag to equal the package.json version. Options: `--tag`, `--setup`, `--notes`, `--branch`, `--no-push-source`, `--yes`, `--dry-run`.
+Installed copies find the new Release at their next start. Tested here only against a local stand-in for GitHub and a local bare git repo, never against the real repository.
+
+## Not available offline
+Sign-in, cloud sync, sharing links, co-authoring, Copilot, Teams, Loop components, videos, Send feedback. Collaborative cursors is shown off and disabled. Details in DIFFERENCES.md.
+
+## Where your boards live
+
+Boards are stored in one file in your user data folder:
+
+```
+%APPDATA%\Whiteboard\boards.json
+```
+
+Saving happens automatically after each change. The previous version is kept as `boards.json.bak`. If `boards.json` is ever corrupt, the app keeps it as `boards.json.corrupt-<timestamp>` and falls back to the backup.
+
+If you used the earlier test build (folder `Whiteboard Faithful`), the app keeps using that folder so those boards stay.
+
+## Offline behaviour and the update check
+
+The app is offline by design. Chromium's background networking, component updates, sync, pings and connectivity probes are switched off, every host name is forced to fail DNS resolution, and any request that is not a local `app://` file is blocked and logged. The page gets no network permission and the spell checker is disabled.
+
+The one network use is the update check, and it runs in the main process only:
+
+- At start (switch it off in Settings > "Check for updates at start") and on Settings > "Check for updates", the app asks the public Releases of the repository in `update-config.json` whether a newer version exists.
+- Only a plain GET is sent. Nothing from your boards leaves the computer.
+- If a newer Release exists, it offers "Update now / Later". Update now downloads `Whiteboard-Setup-<version>.exe` and refuses to install it unless the file size and the SHA-256 digest that GitHub publishes both match.
+- On any failure the app stays open and shows the reason.
+
+The app checks `AbdulRahman-Whale/WhiteBoard` by default. Change `update-config.json` if you fork it.
+
+## Publishing a release (optional)
+
+`scripts/publish-release.js` pushes the source and creates a GitHub Release with two files: `Whiteboard-Setup-<version>.exe` and `Whiteboard-Source-<version>.zip`.
+
+Needs Node.js, Git and the GitHub CLI (`gh auth login` once).
+
+```
+node scripts/publish-release.js https://github.com/<you>/<repo>.git --dry-run --setup ..\Whiteboard-Setup-1.2.5.exe
+```
+
+Drop `--dry-run` to actually publish. It shows a plan first and waits for you to type `yes` (`--yes` skips that). It never deletes files that exist in the repository but are not part of the app, and never forces a push. Other options: `--tag`, `--notes`, `--branch`, `--no-push-source`.
+
+## Tests
+
+```
+npm test
+```
+
+Runs the headless Chrome UI suites in `test/`. Set `CHROME` to a Chrome path. Some suites need extra tools: the PDF export suite needs poppler-utils (`pdfinfo`, `pdftoppm`, `pdftotext`) and Python with Pillow. A few are not in `npm test`: `test/run-tests-10.js` (needs fixture PDFs), `test/run-tests-18.js` (needs a virtual display), and the Electron tests (`test/electron-smoke.js`, `electron-touch.js`, `electron-pad.js`, `electron-update.js`).
+
+Passing tests are regression checks against this project's own expectations. They are not proof of parity with Microsoft Whiteboard.
+
+## Known limitations
+
+- The app and installer were built and tested on Linux only (headless Chrome UI tests plus real Electron under Xvfb, with synthetic input). They have not been installed or launched on Windows by the developer. Unverified on real hardware: install, launch, shortcuts, uninstall, SmartScreen, a physical touchpad, a real mouse wheel, a real pen or touchscreen, and Windows display scaling.
+- It is not pixel-identical to Microsoft Whiteboard. `DIFFERENCES.md` in the source lists what was measured against the original, what was chosen, and what was never compared.
+- PDF export is a picture of the board, not vector: text is not selectable or searchable in the PDF.
+- PDF import renders pages as images. Word, PowerPoint and Excel files are not imported; they become a placeholder card.
+- No accounts, no cloud sync, no sharing, no co-authoring, no Copilot, Teams or Loop components. Comment @mentions and sending comments do nothing offline.
+- Settings > Collaborative cursors is shown off and cannot be switched on.
+- 22 built-in templates, far fewer than the original app.
+- A board has a single author: you.
+- `npm audit` reports 15 advisories in build and test tooling (electron-builder, puppeteer-core and their dependencies); `npm audit --omit=dev` reports 0. None of that tooling ships in the installed app.
+
+## Third-party material and licensing
+
+- `THIRD_PARTY_NOTICES.txt` lists third-party components. Keep `LICENSE.electron.txt` and `LICENSES.chromium.html` with an installed app.
+- Dune Rise font: SIL Open Font License, bundled in `src/fonts`, Latin characters only.
+- PDF handling uses PDF.js (Apache 2.0).
+- Icons and artwork: see `NOTICE-ICONS.md` (original or open-licensed; Microsoft artwork was removed).
+- No licence is granted for this project's own code.
+
+## Not affiliated with Microsoft
+
+This is an independent personal project. Microsoft, Microsoft Whiteboard, Windows and related marks belong to Microsoft Corporation. This project is not produced, endorsed or supported by Microsoft.
+
+
+## Third-party material
+THIRD_PARTY_NOTICES.txt and NOTICE-ICONS.md. Keep `LICENSE.electron.txt` and `LICENSES.chromium.html` with an installed app.

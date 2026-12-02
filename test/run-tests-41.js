@@ -1,0 +1,21 @@
+// Input diagnostics panel: off by default, local only, shows events when on, does not block drawing, removable. Synthetic input.
+const puppeteer=require(process.env.PUPPETEER_CORE||'/tmp/pt/node_modules/puppeteer-core'),serve=require('./serve.js'),fs=require('fs');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('PASS '+m)}else{fail++;console.log('FAIL '+m)}};
+(async()=>{const srv=await serve(8900+Math.floor(Math.random()*90));
+const br=await puppeteer.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--user-data-dir='+fs.mkdtempSync('/tmp/pq-')],defaultViewport:{width:1280,height:720,hasTouch:true}});
+const pg=await br.newPage();const cdp=await pg.createCDPSession();let reqs=[];pg.on('request',r=>{if(!/^http:\/\/127\.0\.0\.1|^data:|^blob:/.test(r.url()))reqs.push(r.url())});
+await pg.goto('http://127.0.0.1:'+srv.address().port+'/');await pg.waitForSelector('body[data-ready]');await pg.click('#newBoard');await pg.waitForSelector('#board');await sleep(400);
+const T=async(type,pts)=>{await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map((p,i)=>({x:p[0],y:p[1],id:i}))});await sleep(40)};
+const panel=()=>pg.evaluate(()=>{const p=[...document.querySelectorAll('pre')].find(e=>/INPUT DIAGNOSTICS/.test(e.textContent));return p?p.textContent:null});
+ok(await panel()===null,'diagnostics are off by default');
+await pg.evaluate(()=>{WB.app.tool='ink0';WB.app.renderChrome();WB.app.diag(true)});await sleep(100);
+ok((await panel())!==null,'panel appears when switched on');
+await T('touchStart',[[300,300]]);for(let i=1;i<=6;i++)await T('touchMove',[[300+i*20,300+(i%2)*12]]);await T('touchEnd',[]);
+await T('touchStart',[[600,300],[700,300]]);await T('touchMove',[[590,300],[710,300]]);const mid=await panel();await T('touchEnd',[]);
+await cdp.send('Input.dispatchMouseEvent',{type:'mouseWheel',x:640,y:360,deltaX:0,deltaY:-100,modifiers:2});await sleep(80);
+const t=await panel();console.log(t);
+ok(/touches=2 lock=1/.test(mid),'live touch count and lock state shown during a two-finger gesture');ok(/touch:pdown=3/.test(t),'all 3 finger presses counted, including the one the gesture code swallows');ok(/wheel ctrl=1/.test(t),'Ctrl+wheel (touchpad pinch) event shown');
+ok(await pg.evaluate(()=>WB.app.board.objs.length)===1,'one-finger stroke still drawn while diagnostics are on');
+await pg.evaluate(()=>WB.app.diag(false));ok(await panel()===null,'switching off removes the panel');
+ok(reqs.length===0,'no network requests ('+reqs.length+')');
+console.log(pass+' passed, '+fail+' failed');await br.close();srv.close();process.exit(fail?1:0)})();

@@ -1,0 +1,27 @@
+Whiteboard Offline bundles third-party software. Their licenses must stay with any redistributed copy.
+
+- Electron (MIT) and Chromium and its dependencies: the Windows build includes LICENSE.electron.txt and LICENSES.chromium.html
+  (kept next to "Whiteboard.exe"). Do not delete them.
+- PDF.js 6.5.438 (Apache License 2.0), Mozilla: src/vendor/pdf.min.mjs, src/vendor/pdf.worker.min.mjs and the wasm, cmaps, standard_fonts and iccs folders next to them. License text and the licenses of the bundled wasm decoders are in src/vendor/ (keep them).
+- Electron 45.4.1 (MIT).
+- App icon (src/icon.png, build/icon.ico): original artwork made for this project, not Microsoft's.
+- electron-builder (MIT) and puppeteer-core (Apache-2.0) are build/test tools only and are not shipped in the app.
+
+"Microsoft" and "Whiteboard" are trademarks of their owners. This app is an independent personal project, not affiliated with or endorsed by Microsoft.
+
+--- Microsoft Whiteboard icon ---
+src/icon.png and build/icon.ico are derived from splashlogo.png in assets-original/, extracted
+from the user's own installed copy of Microsoft Whiteboard (MicrosoftWhiteboard.exe resources).
+It is a Microsoft asset. It is included for the owner's personal use only. This does not grant
+any licence or permission to redistribute it. Replace the icon before sharing the app.
+
+Fluent UI System Icons (selected glyphs embedded in src/fluent.js)
+Source: https://github.com/microsoft/fluentui-system-icons (npm package @fluentui/svg-icons 1.1.347). Licence: MIT, Copyright (c) Microsoft Corporation.
+Permission is hereby granted, free of charge, to any person obtaining a copy of these icons and associated files, to deal in them without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies, subject to the above copyright notice and this permission notice being included in all copies or substantial portions. THE ICONS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+Note: these were chosen by visual match against the owner's screenshots. It is not verified that Microsoft Whiteboard uses exactly these assets.
+
+--- Icons and artwork ---
+See NOTICE-ICONS.md. The toolbar, menu and panel artwork is original or open-licensed (Lucide ISC, Twemoji CC-BY 4.0, Fluent UI System Icons MIT).
+
+Dune Rise (src/fonts/Dune_Rise.ttf)
+Copyright (c) 2021, Fontswan (https://fontswan.com), with Reserved Font Name Dune Rise. Licensed under the SIL Open Font License 1.1; the full licence text is in src/fonts/Dune_Rise-OFL-License.txt. Obtained from https://www.dafont.com/dune-rise.font on 2026-11-25. The font file is unmodified and is not sold by itself. It covers Latin letters, digits and basic punctuation only (97 characters); Arabic text in this style falls back to the normal UI font.

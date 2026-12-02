@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+out/
+*.exe
+*.AppImage
+*.deb
+*.msi
+*.dmg
+*.zip
+
+# IDE / editors
+.vs/
+.vscode/
+.idea/
+
+# .NET leftovers (if any tooling is added)
+bin/
+obj/
+
+# Logs and temp
+*.log
+*.tmp
+*.part
+npm-debug.log*
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Releases folder: build output lands here, but binaries belong on GitHub Releases, not in commits.
+Releases/*
+!Releases/.gitkeep

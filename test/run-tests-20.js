@@ -1,0 +1,84 @@
+// Closed-shape selection (web 2026-11-25): default fill/outline, format bar, 4 corner handles, resize, placeholder; regression tests, not parity
+const puppeteer=require(process.env.PUPPETEER_CORE||'/tmp/pt/node_modules/puppeteer-core'),serve=require('./serve.js'),fs=require('fs');
+let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('PASS '+m)}else{fail++;console.log('FAIL '+m)}};
+(async()=>{const srv=await serve(8600+Math.floor(Math.random()*100));
+const br=await puppeteer.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--user-data-dir='+fs.mkdtempSync('/tmp/ps-')],defaultViewport:{width:1280,height:672}});
+const pg=await br.newPage();pg.on('pageerror',e=>console.log('PAGEERR',e.message));await pg.goto('http://127.0.0.1:'+srv.address().port+'/');await pg.waitForSelector('body[data-ready]');await pg.click('#newBoard');await pg.waitForSelector('#board');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));const ev=(f,...a)=>pg.evaluate(f,...a);
+const r=await ev(()=>{const c=document.getElementById('board').getBoundingClientRect();return {x:c.x,y:c.y}});
+await pg.click('#tShape');await sleep(200);await pg.click('[data-shape=rect]');await sleep(100);
+// Line/connector drawing and selection (web 2026-11-25): drag to draw, 6-button bar, 13-colour popup; regression tests, not parity
+await pg.click('#tShape');await sleep(200);await pg.click('[data-shape=arrow]');await sleep(100);
+await pg.mouse.move(r.x+150,r.y+330);await pg.mouse.down();await pg.mouse.move(r.x+280,r.y+370,{steps:6});await pg.mouse.move(r.x+400,r.y+400,{steps:6});await pg.mouse.up();await sleep(300);
+const L=()=>ev(()=>{const s=WB.app.board.objs.find(x=>x.t==='shape'&&x.kind==='arrow');return s&&{x:s.x,y:s.y,w:s.w,h:s.h,stroke:s.stroke}});
+let s=await L();ok(s&&Math.abs(s.w-250)<3&&Math.abs(s.h-70)<3&&s.stroke==='#1f1f1f','drag with the arrow tool draws a line start to end with default colour 1f1f1f: '+JSON.stringify(s));
+ok(JSON.stringify(await ev(()=>[...document.querySelectorAll('#selbar button')].map(b=>b.id)))===JSON.stringify(['selLineColor','selComment','selDel','selCopy','selAlt','selMore']),'line selection shows colour, comment, delete, copy, alt text, more');
+await pg.click('#selLineColor');await sleep(100);
+ok(await ev(()=>document.querySelectorAll('.selpop .dot').length)===13,'line colour popup has 13 colours');
+await pg.click('.selpop .dot[data-color="#e3182d"]');await sleep(100);s=await L();ok(s.stroke==='#e3182d','line colour changes the stroke');
+await pg.click('#selMore');await sleep(100);const items=await ev(()=>[...document.querySelectorAll('.selpop button')].map(b=>b.textContent));
+ok(JSON.stringify(items)===JSON.stringify(['Duplicate','Bring to Front','Send to Back','Lock']),'line More menu: '+items.join('|'));
+await pg.click('.selpop button');await sleep(100);ok(await ev(()=>WB.app.board.objs.filter(x=>x.t==='shape'&&x.kind==='arrow').length)===2,'Duplicate on a line adds a copy');
+await pg.click('#tShape');await sleep(200);await pg.click('[data-shape=ellipse]');await sleep(100);await pg.mouse.click(r.x+900,r.y+120);await sleep(300);
+const cs=await ev(()=>{const s=WB.app.board.objs.find(x=>x.t==='shape'&&x.kind==='ellipse');return s&&{x:s.x+s.w/2,y:s.y+s.h/2,w:s.w,h:s.h}});ok(cs&&cs.w===160&&cs.h===160,'a plain click with a closed shape armed places a 160 x 160 shape: '+JSON.stringify(cs));
+await ev(()=>{WB.app.board.objs.length=0;WB.app.sel=[]});
+await pg.click('#tShape');await sleep(200);await pg.click('[data-shape=rect]');await sleep(100);await pg.mouse.click(r.x+300,r.y+300);await sleep(200);
+await pg.click('#tShape');await sleep(200);await pg.click('[data-shape=arrow]');await sleep(100);
+await pg.mouse.move(r.x+600,r.y+500);await pg.mouse.down();await pg.mouse.move(r.x+450,r.y+400,{steps:6});await pg.mouse.move(r.x+320,r.y+300,{steps:6});await pg.mouse.up();await sleep(300);
+const g1=await ev(()=>{const c=WB.app.board.objs.find(x=>x.kind==='arrow'),s=WB.app.board.objs.find(x=>x.kind==='rect');return {a2:c.a2===s.id,ex:c.x+c.w,ey:c.y+c.h,sx:s.x+s.w,sy:s.y+s.h/2}});
+ok(g1.a2&&Math.abs(g1.ex-g1.sx)<1&&Math.abs(g1.ey-g1.sy)<1,'a connector end dropped on a shape glues to its nearest side midpoint: '+JSON.stringify(g1));
+await pg.mouse.move(r.x+280,r.y+250);await pg.mouse.down();await pg.mouse.move(r.x+330,r.y+220,{steps:5});await pg.mouse.move(r.x+380,r.y+190,{steps:5});await pg.mouse.up();await sleep(300);
+const g2=await ev(()=>{const c=WB.app.board.objs.find(x=>x.kind==='arrow'),s=WB.app.board.objs.find(x=>x.kind==='rect');return {ex:c.x+c.w,ey:c.y+c.h,sx:s.x+s.w,sy:s.y+s.h/2}});
+ok(Math.abs(g2.ex-g2.sx)<1&&Math.abs(g2.ey-g2.sy)<1,'the glued end follows the shape when it moves: '+JSON.stringify(g2));
+// persistence, resize, undo/redo
+const gs=()=>ev(()=>{const c=WB.app.board.objs.find(x=>x.kind==='arrow'),s=WB.app.board.objs.find(x=>x.kind==='rect');return {linked:c.a2===s.id,ex:Math.round(c.x+c.w),ey:Math.round(c.y+c.h),sx:Math.round(s.x+s.w),sy:Math.round(s.y+s.h/2)}});
+await ev(()=>window.dispatchEvent(new Event('beforeunload')));await sleep(300);
+await pg.reload();await pg.waitForSelector('body[data-ready]');await sleep(500);
+await ev(()=>{const el=document.querySelector('.card,.bcard,[data-board]');if(el)el.click()});await sleep(800);
+let gp=await gs().catch(()=>null);ok(gp&&gp.linked&&gp.ex===gp.sx&&gp.ey===gp.sy,'glue survives save and reload: '+JSON.stringify(gp));
+const r2=await ev(()=>{const c=document.getElementById('board').getBoundingClientRect();return {x:c.x,y:c.y}});
+const rc=await ev(()=>{const s=WB.app.board.objs.find(x=>x.kind==='rect'),v=WB.app.board.view;return {x:s.x*v.z+v.x,y:s.y*v.z+v.y,w:s.w*v.z,h:s.h*v.z}});
+await pg.mouse.click(r2.x+rc.x+rc.w/2,r2.y+rc.y+30);await sleep(200);
+await pg.mouse.move(r2.x+rc.x+rc.w,r2.y+rc.y+rc.h);await pg.mouse.down();await pg.mouse.move(r2.x+rc.x+rc.w+30,r2.y+rc.y+rc.h+40,{steps:5});await pg.mouse.up();await sleep(300);
+gp=await gs();ok(gp.linked&&gp.ex===gp.sx&&gp.ey===gp.sy,'glued end follows a corner resize of the shape: '+JSON.stringify(gp));
+await pg.keyboard.down('Control');await pg.keyboard.press('z');await pg.keyboard.up('Control');await sleep(300);
+gp=await gs();ok(gp.linked&&gp.ex===gp.sx&&gp.ey===gp.sy,'undo of the resize keeps the glued end on the shape: '+JSON.stringify(gp));
+// body drag of a glued connector does nothing (web sample)
+await ev(()=>{const c=WB.app.board.objs.find(x=>x.kind==='arrow');WB.app.sel=[c];WB.app.selBar();});
+const bd=await ev(()=>{const c=WB.app.board.objs.find(x=>x.kind==='arrow'),v=WB.app.board.view;return {x:(c.x+c.w/2)*v.z+v.x,y:(c.y+c.h/2)*v.z+v.y,b:JSON.stringify([c.x,c.y,c.w,c.h])}});
+await pg.mouse.move(r2.x+bd.x,r2.y+bd.y);await pg.mouse.down();await pg.mouse.move(r2.x+bd.x+40,r2.y+bd.y+40,{steps:5});await pg.mouse.up();await sleep(300);
+const bd2=await ev(()=>{const c=WB.app.board.objs.find(x=>x.kind==='arrow');return {b:JSON.stringify([c.x,c.y,c.w,c.h]),linked:!!c.a2}});ok(bd2.b===bd.b&&bd2.linked,'dragging the body of a glued connector leaves it in place: '+bd.b+' '+bd2.b);
+// multi-selection with the attached shape: connector moves with it and stays glued (chosen behaviour)
+const ms=await ev(()=>{const A=WB.app,c=A.board.objs.find(x=>x.kind==='arrow'),s=A.board.objs.find(x=>x.id===c.a2||x.id===c.a1);A.sel=[c,s];A.selBar();const v=A.board.view;return {x:(s.x+s.w/2)*v.z+v.x,y:(s.y+s.h/2)*v.z+v.y,cx:c.x,cy:c.y,sx:s.x,sid:s.id}});
+await pg.mouse.move(r2.x+ms.x,r2.y+ms.y);await pg.mouse.down();await pg.mouse.move(r2.x+ms.x+30,r2.y+ms.y+30,{steps:5});await pg.mouse.up();await sleep(300);
+const ms2=await ev((id)=>{const A=WB.app,c=A.board.objs.find(x=>x.kind==='arrow'),s=A.board.objs.find(x=>x.id===id);return {cx:c.x,sx:s.x,linked:!!(c.a1||c.a2)}},ms.sid);
+ok(ms2.sx!==ms.sx&&ms2.cx!==ms.cx&&ms2.linked,'connector moves with its shape in a multi-selection and stays glued');
+// detach by dragging the end away, then undo/redo the attachment edit
+await ev(()=>{const c=WB.app.board.objs.find(x=>x.kind==='arrow');WB.app.sel=[c];WB.app.selBar();});
+const he=await ev(()=>{const c=WB.app.board.objs.find(x=>x.kind==='arrow'),v=WB.app.board.view;return {x:(c.x+c.w)*v.z+v.x,y:(c.y+c.h)*v.z+v.y}});
+await pg.mouse.move(r2.x+he.x,r2.y+he.y);await pg.mouse.down();await pg.mouse.move(r2.x+he.x+60,r2.y+he.y+80,{steps:6});await pg.mouse.up();await sleep(300);
+let dl=await ev(()=>{const c=WB.app.board.objs.find(x=>x.kind==='arrow');return {a2:c.a2||null}});ok(dl.a2===null,'dragging a glued end off the shape detaches it');
+await pg.keyboard.down('Control');await pg.keyboard.press('z');await pg.keyboard.up('Control');await sleep(300);
+gp=await gs();ok(gp.linked&&gp.ex===gp.sx,'undo restores the attachment: '+JSON.stringify(gp));
+await pg.keyboard.down('Control');await pg.keyboard.press('y');await pg.keyboard.up('Control');await sleep(300);
+dl=await ev(()=>{const c=WB.app.board.objs.find(x=>x.kind==='arrow');return {a2:c.a2||null}});ok(dl.a2===null,'redo removes the attachment again');
+// Shift/Ctrl-click toggles selection, Shift-marquee adds (our implementation; web unverified)
+await ev(()=>{WB.app.board.objs.length=0;WB.app.sel=[]});
+await pg.click('#tShape');await sleep(200);await pg.click('[data-shape=rect]');await sleep(100);await pg.mouse.click(r.x+250,r.y+300);await sleep(200);
+await pg.click('#tShape');await sleep(200);await pg.click('[data-shape=rect]');await sleep(100);await pg.mouse.click(r.x+600,r.y+300);await sleep(200);
+await pg.click('#tSelect');await sleep(100);
+await pg.mouse.click(r.x+250,r.y+300);await sleep(100);
+const n1=await ev(()=>WB.app.sel.length);
+await pg.keyboard.down('Shift');await pg.mouse.click(r.x+600,r.y+300);await pg.keyboard.up('Shift');await sleep(100);
+const n2=await ev(()=>WB.app.sel.length);
+await pg.keyboard.down('Shift');await pg.mouse.click(r.x+250,r.y+300);await pg.keyboard.up('Shift');await sleep(100);
+const n3=await ev(()=>WB.app.sel.length);
+ok(n1===1&&n2===2&&n3===1,'Shift-click adds then removes an object from the selection: '+[n1,n2,n3]);
+await pg.keyboard.down('Shift');await pg.mouse.click(r.x+250,r.y+300);await pg.keyboard.up('Shift');await sleep(100);
+const mb=await ev(()=>[...document.querySelectorAll('#selbar .ib,#selbar .fsz')].map(b=>b.id));
+ok(JSON.stringify(mb)===JSON.stringify(['selBg','selOutline','selSize','selStyle','selComment','selDel','selMore']),'two Shift-click-selected closed shapes show the 7-control bar: '+mb);
+await pg.click('#selBg');await sleep(150);await pg.click('.selpop .dot');await sleep(150);
+const fl=await ev(()=>WB.app.board.objs.filter(x=>x.t==='shape').map(x=>x.fill));ok(fl.length===2&&fl[0]===fl[1],'fill from the multi bar applies to both shapes: '+fl);
+await pg.mouse.click(r.x+100,r.y+500);await sleep(100);await pg.mouse.click(r.x+250,r.y+300);await sleep(100);await pg.keyboard.down('Shift');await pg.mouse.click(r.x+600,r.y+300);await pg.keyboard.up('Shift');await sleep(100);
+await pg.click('#selDel');await sleep(200);ok(await ev(()=>WB.app.board.objs.filter(x=>x.t==='shape').length)===0,'delete from the multi bar removes both');
+console.log(pass+' passed, '+fail+' failed');await br.close();srv.close&&srv.close();process.exit(fail?1:0)})().catch(e=>{console.error(e);process.exit(1)});

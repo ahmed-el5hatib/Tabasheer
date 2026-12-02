@@ -1,0 +1,25 @@
+// Redo: a second pill straight above Undo, shown while a redo exists; real clicks, Ctrl+Y / Ctrl+Shift+Z, history rules. Crops saved as proof.
+const puppeteer=require(process.env.PUPPETEER_CORE||'/tmp/pt/node_modules/puppeteer-core'),serve=require('./serve.js'),fs=require('fs');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('PASS '+m)}else{fail++;console.log('FAIL '+m)}};
+const OUT=process.env.SHOTS||'/tmp/al';fs.mkdirSync(OUT,{recursive:true});
+(async()=>{const srv=await serve(8900+Math.floor(Math.random()*90));
+const br=await puppeteer.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--user-data-dir='+fs.mkdtempSync('/tmp/pq-')],defaultViewport:{width:1280,height:720,deviceScaleFactor:2}});
+const pg=await br.newPage();
+await pg.goto('http://127.0.0.1:'+srv.address().port+'/');await pg.waitForSelector('body[data-ready]');await pg.click('#newBoard');await pg.waitForSelector('#board');await sleep(500);
+const n=()=>pg.evaluate(()=>WB.app.board.objs.length);
+const ui=()=>pg.evaluate(()=>{const u=document.querySelector('#bUndo'),r=document.querySelector('#bRedo'),p=document.querySelector('#redoPill');const ur=u.getBoundingClientRect(),rr=p.getBoundingClientRect();return {uDis:u.disabled,rDis:r.disabled,rShown:getComputedStyle(p).display!=='none',dx:Math.round(rr.x-ur.x),gap:Math.round(ur.y-(rr.y+rr.height)),w:Math.round(rr.width),h:Math.round(rr.height)}});
+const shot=async(name)=>{const clip=await pg.evaluate(()=>{const g=document.querySelector('.toolgroup').getBoundingClientRect();return {x:g.x-12,y:g.bottom-150,width:g.width+24,height:160}});await pg.screenshot({path:OUT+'/redo-'+name+'.png',clip})};
+const draw=async(y)=>{if(await pg.evaluate(()=>WB.app.tool!=='ink'&&!WB.app.tool.startsWith('ink')))await pg.click('#tInk');await sleep(150);await pg.mouse.move(300,y);await pg.mouse.down();for(let i=1;i<=10;i++)await pg.mouse.move(300+i*20,y+i*4);await pg.mouse.up();await sleep(200)};
+let s=await ui();ok(s.uDis&&!s.rShown,'start: Undo disabled, no Redo pill');await shot('0-start');
+await draw(200);await draw(300);ok(await n()===2,'two strokes drawn');s=await ui();ok(!s.uDis&&!s.rShown,'after drawing: Undo enabled, Redo pill hidden');await shot('1-drawn');
+await pg.click('#bUndo');await sleep(200);s=await ui();ok(await n()===1&&s.rShown&&!s.rDis&&!s.uDis,'Undo click removes one stroke; Redo pill appears and is enabled');
+ok(s.dx===0&&s.w===40&&s.h===40&&s.gap===8,'Redo pill is 40x40 directly above Undo, same x, 8 px gap (dx '+s.dx+', gap '+s.gap+')');await shot('2-after-undo');
+await pg.click('#bUndo');await sleep(200);s=await ui();ok(await n()===0&&s.uDis&&s.rShown,'second Undo: board empty, Undo disabled, Redo still enabled');await shot('3-undo-all');
+await pg.click('#bRedo');await sleep(200);ok(await n()===1,'Redo click restores the first stroke');
+await pg.click('#bRedo');await sleep(200);s=await ui();ok(await n()===2&&!s.rShown&&!s.uDis,'Redo again restores the second; Redo pill hides, Undo enabled');await shot('4-redone');
+await pg.keyboard.down('Control');await pg.keyboard.press('z');await pg.keyboard.up('Control');await sleep(200);ok(await n()===1,'Ctrl+Z undoes');
+await pg.keyboard.down('Control');await pg.keyboard.press('y');await pg.keyboard.up('Control');await sleep(200);ok(await n()===2,'Ctrl+Y redoes');
+await pg.keyboard.down('Control');await pg.keyboard.press('z');await pg.keyboard.up('Control');await sleep(150);
+await pg.keyboard.down('Control');await pg.keyboard.down('Shift');await pg.keyboard.press('Z');await pg.keyboard.up('Shift');await pg.keyboard.up('Control');await sleep(200);ok(await n()===2,'Ctrl+Shift+Z redoes');
+await pg.keyboard.down('Control');await pg.keyboard.press('z');await pg.keyboard.up('Control');await sleep(150);await draw(400);s=await ui();ok(await n()===2&&!s.rShown,'a new edit after Undo drops the redo history (Redo pill hidden)');
+console.log(pass+' passed, '+fail+' failed');await br.close();srv.close();process.exit(fail?1:0)})();

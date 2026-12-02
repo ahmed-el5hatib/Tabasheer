@@ -1,0 +1,471 @@
+'use strict';
+/* Core: data model, storage, geometry, rendering. Shared global namespace WB. */
+const WB = window.WB = {};
+
+WB.uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID().replace(/-/g, '').slice(0, 16) : Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+/* sampled from the web shape bar popups, 2026-11-25 */
+WB.SHAPE_FILLS = ['#ffe997', '#fccd7a', '#f9c0a0', '#f4a3ab', '#ea99c7', '#cbe59c', '#9be0ba', '#99c9ef', '#9fb0fa', '#c7a3da', '#ebebeb', '#b6b6b6', '#ffffff'];
+WB.SHAPE_STROKES = ['#ffc114', '#fbae17', '#f36323', '#e3182d', '#cf1278', '#7ec400', '#00b44b', '#0078d7', '#5b318d', '#914bb8', '#b6b6b6', '#1f1f1f', '#ffffff'];
+WB.NOTE_COLORS = ['#ffe6a1', '#fccd7a', '#fbc19e', '#f18992', '#ed99c9', '#cbe799', '#9be0ba', '#99d9ef', '#9fb0fa', '#c9a3dd', '#ebebeb', '#b6b6b6'];
+WB.INK_COLORS = ['#000000', '#e81123', '#0063b1', '#107c10', '#ffb900', '#8e24aa', '#ff8c00', '#00b7c3', '#e3008c', '#6b6b6b', '#ffffff', '#7a4a1e', '#00cc6a', '#4f6bed', '#bad80a'];
+WB.HL_COLORS = ['#fff100', '#ff8c00', '#ff6ec7', '#7fff00', '#00e5ff', '#d0a9f5', '#ffd1dc', '#b5ffb5', '#ffffff', '#c0c0c0', '#ff4d4d', '#7fdbff', '#ffeb99', '#c3f0ca', '#e0b0ff'];
+WB.SHAPES = ['rect', 'ellipse', 'triangle', 'pentagon', 'rarrow', 'para', 'diamond', 'round', 'hexagon', 'star'];
+/* Measured on whiteboard.cloud.microsoft 2026-11-24 (red pen, mouse stroke, 100% zoom, 1x screenshot, coverage integrated across the stroke): visible widths for levels 1-6 */
+WB.PEN_LEVELS = [0.25, 0.5, 1, 1.5, 2, 3, 4, 5, 6.5, 8]; /* levels 1-6 measured on the web; 7-10 added at the user's request (11-25 15:43: thickness up to 10, not only 6) */
+WB.HL_LEVELS = [2, 3, 4, 6, 7, 8, 10, 12, 14, 16]; /* highlighter visible widths, same measurement; colour yellow at ~0.6 opacity (254,254,153 on white) */
+WB.LINES = ['line', 'arrow', 'darrow', 'dashed', 'elbow'];
+/* Elbow routing follows the glued sides: a connector leaving a top/bottom side (site 1 or 2) starts vertical, one arriving at a top/bottom side ends vertical. Unglued ends keep the old horizontal-first Z shape. */
+WB.elbowPts = (o) => { const x2 = o.x + o.w, y2 = o.y + o.h, v1 = o.a1 && (o.s1 === 1 || o.s1 === 2), v2 = o.a2 && (o.s2 === 1 || o.s2 === 2);
+  if (v1 && v2) { const my = o.y + o.h / 2; return [[o.x, o.y], [o.x, my], [x2, my], [x2, y2]]; }
+  if (!v1 && v2) return [[o.x, o.y], [x2, o.y], [x2, y2], [x2, y2]];
+  if (v1 && !v2) return [[o.x, o.y], [o.x, y2], [x2, y2], [x2, y2]];
+  const mx = o.x + o.w / 2; return [[o.x, o.y], [mx, o.y], [mx, y2], [x2, y2]]; };
+WB.elbowEnd = (o) => { const p = WB.elbowPts(o); let k = 2; while (k > 0 && Math.hypot(p[3][0] - p[k][0], p[3][1] - p[k][1]) < 1) k--; return [p[k][0], p[k][1], p[3][0], p[3][1]]; };
+WB.EMOJIS = ['⭐', '❤️', '✅', '❌', '👍', '❓', '😊', '👏'];
+
+/* ---------- storage ---------- */
+WB.store = {
+  async load() {
+    try {
+      const txt = window.nativeStore ? await window.nativeStore.load() : localStorage.getItem('wb.boards.v1');
+      if (!txt) return { boards: {}, order: [], settings: {} };
+      const d = JSON.parse(txt);
+      d.boards = d.boards || {}; d.order = d.order || Object.keys(d.boards); d.settings = d.settings || {};
+      return d;
+    } catch (e) { console.error('load failed', e); return { boards: {}, order: [], settings: {} }; }
+  },
+  async save(data) {
+    const txt = JSON.stringify(data);
+    if (window.nativeStore) return window.nativeStore.save(txt);
+    localStorage.setItem('wb.boards.v1', txt);
+  }
+};
+
+WB.newBoard = (name) => ({ id: WB.uid(), name: name || 'Untitled whiteboard', created: Date.now(), edited: Date.now(), objs: [], bg: 'none', bgColor: '#ffffff', view: { x: 220, y: 90, z: 1 }, thumb: '' });
+
+/* ---------- board file validation ---------- */
+/* A board opened from a .whiteboard.json file is untrusted input. This keeps only known object types, finite numbers, and
+   image sources that are data:image/ URLs, caps sizes, and returns a clean board (or throws). It does not change valid boards. */
+WB.OBJ_TYPES = ['stroke', 'shape', 'note', 'text', 'image', 'react', 'comment', 'doc'];
+WB.sanitizeBoard = (b) => {
+  if (!b || typeof b !== 'object' || !Array.isArray(b.objs)) throw new Error('not a board file');
+  if (b.objs.length > 20000) throw new Error('board has too many objects');
+  const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+  const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+  const objs = [];
+  for (const o of b.objs) {
+    if (!o || typeof o !== 'object' || !WB.OBJ_TYPES.includes(o.t)) continue;
+    const c = Object.assign({}, o);
+    if (o.t === 'stroke') { if (!Array.isArray(o.pts) || o.pts.length > 200000) continue; c.pts = o.pts.filter(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])); if (!c.pts.length) continue; }
+    else { for (const k of ['x', 'y']) c[k] = num(o[k], 0); if ('w' in o) c.w = Math.max(0, Math.min(1e6, num(o.w, 0))); if ('h' in o) c.h = Math.max(0, Math.min(1e6, num(o.h, 0))); }
+    if (o.t === 'image') { if (typeof o.src !== 'string' || !/^data:image\/(png|jpeg|gif|webp|bmp|svg\+xml);/i.test(o.src)) continue; }
+    for (const k of ['text', 'name', 'alt']) if (k in o) c[k] = str(o[k], 100000);
+    if ('color' in o) c.color = str(o.color, 64);
+    c.id = typeof o.id === 'string' && o.id.length <= 64 ? o.id : WB.uid();
+    objs.push(c);
+  }
+  const v = b.view && typeof b.view === 'object' ? b.view : {};
+  return Object.assign({}, b, { objs, name: str(b.name, 200) || 'Imported whiteboard', view: { x: num(v.x, 220), y: num(v.y, 90), z: Math.max(0.01, Math.min(5, num(v.z, 1))) } });
+};
+
+/* ---------- geometry ---------- */
+WB.bbox = function (o) {
+  switch (o.t) {
+    case 'stroke': {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const p of o.pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+      const pad = o.w / 2 + 2; return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
+    }
+    case 'text': return { x: o.x, y: o.y, w: o.w || 200, h: o.h || Math.max(69, o.size * 1.3 + 30) };
+    case 'react': return { x: o.x, y: o.y, w: o.size, h: o.size };
+    case 'comment': return { x: o.x, y: o.y, w: o.text ? 250 : 34, h: o.text ? 56 : 34 };
+    case 'shape': if (WB.LINES.includes(o.kind)) return { x: Math.min(o.x, o.x + o.w) - 6, y: Math.min(o.y, o.y + o.h) - 6, w: Math.abs(o.w) + 12, h: Math.abs(o.h) + 12 };
+    // fallthrough
+    default: return { x: o.x, y: o.y, w: o.w, h: o.h };
+  }
+};
+WB.hit = (o, x, y, tol) => {
+  const b = WB.bbox(o);
+  if (o.t === 'shape' && o.kind === 'elbow') { const p = WB.elbowPts(o); return [0, 1, 2].some(i => WB.distSeg(x, y, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]) < 8 + tol); }
+  if (o.t === 'shape' && WB.LINES.includes(o.kind)) return WB.distSeg(x, y, o.x, o.y, o.x + o.w, o.y + o.h) < 8 + tol;
+  if (o.t === 'stroke') {
+    if (x < b.x - tol || y < b.y - tol || x > b.x + b.w + tol || y > b.y + b.h + tol) return false;
+    for (let i = 1; i < o.pts.length; i++) if (WB.distSeg(x, y, o.pts[i - 1][0], o.pts[i - 1][1], o.pts[i][0], o.pts[i][1]) < o.w / 2 + 6 + tol) return true;
+    return o.pts.length === 1 && Math.hypot(x - o.pts[0][0], y - o.pts[0][1]) < o.w / 2 + 6 + tol;
+  }
+  return x >= b.x - tol && y >= b.y - tol && x <= b.x + b.w + tol && y <= b.y + b.h + tol;
+};
+WB.distSeg = (px, py, ax, ay, bx, by) => {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+  let t = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0; t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+};
+WB.inPoly = (poly, x, y) => {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+};
+WB.translate = (o, dx, dy) => {
+  if (o.t === 'stroke') o.pts = o.pts.map(p => [p[0] + dx, p[1] + dy, p[2]]);
+  else { o.x += dx; o.y += dy; }
+};
+
+/* ---------- ink beautification (Enhance inked shapes) ---------- */
+WB.enhance = function (pts, color, w) {
+  if (pts.length < 8) return null;
+  const b = WB.bbox({ t: 'stroke', pts, w: 0 }); const bx = b.x + 2, by = b.y + 2, bw = b.w - 4, bh = b.h - 4;
+  const first = pts[0], last = pts[pts.length - 1];
+  let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const diag = Math.hypot(bw, bh);
+  if (diag < 25) return null;
+  // straight line
+  const chord = Math.hypot(last[0] - first[0], last[1] - first[1]);
+  if (len > 0 && chord / len > 0.95) {
+    return { t: 'stroke', pts: [[first[0], first[1], 1], [last[0], last[1], 1]], color, w, hl: false, arrow: 0 };
+  }
+  // closed shape?
+  if (chord > diag * 0.3 || bw < 25 || bh < 25) return null;
+  // rectangle: points close to bbox edges; ellipse: points close to ellipse
+  let eE = 0, eR = 0; const cx = bx + bw / 2, cy = by + bh / 2;
+  for (const p of pts) {
+    const nx = (p[0] - cx) / (bw / 2), ny = (p[1] - cy) / (bh / 2);
+    eE += Math.abs(Math.hypot(nx, ny) - 1);
+    eR += Math.min(Math.abs(Math.abs(nx) - 1), Math.abs(Math.abs(ny) - 1));
+  }
+  eE /= pts.length; eR /= pts.length;
+  if (Math.min(eE, eR) > 0.12) return null;
+  const out = [];
+  if (eR < eE) { out.push([bx, by], [bx + bw, by], [bx + bw, by + bh], [bx, by + bh], [bx, by]); }
+  else { for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2; out.push([cx + Math.cos(a) * bw / 2, cy + Math.sin(a) * bh / 2]); } }
+  return { t: 'stroke', pts: out.map(p => [p[0], p[1], 1]), color, w, hl: false, arrow: 0 };
+};
+
+/* ---------- shape paths ---------- */
+WB.poly = (kind) => {
+  const reg = (n, rot) => Array.from({ length: n }, (_, i) => { const a = rot + i / n * Math.PI * 2; return [0.5 + 0.5 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)]; });
+  switch (kind) {
+    case 'triangle': return [[0.5, 0], [1, 1], [0, 1]];
+    case 'para': return [[0.22, 0], [1, 0], [0.78, 1], [0, 1]];
+    case 'rarrow': return [[0, 0.3], [0.55, 0.3], [0.55, 0], [1, 0.5], [0.55, 1], [0.55, 0.7], [0, 0.7]];
+    case 'diamond': return [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]];
+    case 'pentagon': return reg(5, -Math.PI / 2);
+    case 'hexagon': return reg(6, 0);
+    case 'star': { const r = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i / 10 * Math.PI * 2, d = i % 2 ? 0.2 : 0.5; r.push([0.5 + d * 2 * 0.5 * Math.cos(a) * (i % 2 ? 1 : 1) * (i % 2 ? 1 : 1) * 1, 0.5 + d * 2 * 0.5 * Math.sin(a)]); } return r; }
+  }
+  return null;
+};
+WB.shapePath = (ctx, o) => {
+  ctx.beginPath();
+  if (o.kind === 'rect' || o.kind === 'dev') ctx.rect(o.x, o.y, o.w, o.h);
+  else if (o.kind === 'round') { const r = Math.min(24, o.w / 2, o.h / 2); ctx.moveTo(o.x + r, o.y); ctx.arcTo(o.x + o.w, o.y, o.x + o.w, o.y + o.h, r); ctx.arcTo(o.x + o.w, o.y + o.h, o.x, o.y + o.h, r); ctx.arcTo(o.x, o.y + o.h, o.x, o.y, r); ctx.arcTo(o.x, o.y, o.x + o.w, o.y, r); ctx.closePath(); }
+  else if (o.kind === 'ellipse') ctx.ellipse(o.x + o.w / 2, o.y + o.h / 2, Math.abs(o.w / 2), Math.abs(o.h / 2), 0, 0, Math.PI * 2);
+  else { const p = WB.poly(o.kind); p.forEach((q, i) => { const X = o.x + q[0] * o.w, Y = o.y + q[1] * o.h; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.closePath(); }
+};
+
+/* ---------- text direction (Arabic / Hebrew) ---------- */
+/* A line is right-to-left when its first strong character is Arabic or Hebrew. Lines with no strong character use the fallback. */
+WB.isRTL = (t, fallback) => { const m = /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF]|[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.exec(String(t || '')); return m ? /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(m[0]) : !!fallback; };
+/* draws one line in its own direction; x0/x1 are the left and right edges of the text area, align is 'left' or 'center' */
+WB.fillLine = (ctx, line, x0, x1, y, align, fb) => {
+  const rtl = WB.isRTL(line, fb);
+  ctx.direction = rtl ? 'rtl' : 'ltr';
+  if (align === 'center') { ctx.textAlign = 'center'; ctx.fillText(line, (x0 + x1) / 2, y); }
+  else if (rtl) { ctx.textAlign = 'right'; ctx.fillText(line, x1, y); }
+  else { ctx.textAlign = 'left'; ctx.fillText(line, x0, y); }
+  ctx.direction = 'ltr';
+};
+
+/* ---------- text layout ---------- */
+WB.wrap = (ctx, text, maxW) => {
+  const lines = [];
+  for (const para of String(text || '').split('\n')) {
+    if (para === '') { lines.push(''); continue; }
+    let cur = '';
+    for (const word of para.split(/(\s+)/)) {
+      const test = cur + word;
+      if (ctx.measureText(test).width > maxW && cur.trim() !== '') { lines.push(cur.trimEnd()); cur = word.trimStart(); } else cur = test;
+      while (ctx.measureText(cur).width > maxW && cur.length > 1) { // very long word
+        let i = cur.length - 1; while (i > 1 && ctx.measureText(cur.slice(0, i)).width > maxW) i--;
+        lines.push(cur.slice(0, i)); cur = cur.slice(i);
+      }
+    }
+    lines.push(cur);
+  }
+  return lines;
+};
+WB.FONT = '"Segoe UI", system-ui, sans-serif';
+
+/* ---------- drawing ---------- */
+WB.imgCache = {};
+WB.getImg = (src, cb) => {
+  let e = WB.imgCache[src];
+  if (!e) { e = WB.imgCache[src] = { img: new Image(), ok: false }; e.img.onload = () => { e.ok = true; cb && cb(); }; e.img.src = src; }
+  return e.ok ? e.img : null;
+};
+
+WB.drawStroke = (ctx, o) => {
+  const pts = o.pts; if (!pts.length) return;
+  ctx.save();
+  ctx.lineCap = o.hl ? 'butt' : 'round'; ctx.lineJoin = 'round';
+  const special = o.color === 'rainbow' || o.color === 'galaxy';
+  ctx.strokeStyle = special ? '#888' : o.color; ctx.fillStyle = special ? '#888' : o.color; ctx.lineWidth = o.w;
+  const alpha = (o.hl ? 0.4 : 1) * (o.alpha == null ? 1 : o.alpha / 100);
+  ctx.globalAlpha = alpha;
+  const colAt = (d) => o.color === 'rainbow' ? `hsl(${(d * 0.7) % 360},85%,50%)` : `hsl(${250 + 55 * Math.sin(d / 45)},60%,${52 + 12 * Math.sin(d / 70)}%)`;
+  if (pts.length === 1) { ctx.beginPath(); ctx.arc(pts[0][0], pts[0][1], o.w / 2, 0, Math.PI * 2); if (special) ctx.fillStyle = colAt(0); ctx.fill(); }
+  else {
+    if (special) {
+      let d = 0; for (let i = 1; i < pts.length; i++) { d += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); ctx.strokeStyle = colAt(d); ctx.beginPath(); ctx.moveTo(pts[i - 1][0], pts[i - 1][1]); ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); }
+      ctx.strokeStyle = colAt(d);
+    } else if (!o.hl && pts.some(p => p[2] != null && p[2] !== 1)) {
+      /* pen pressure: width follows pressure (0.5 = nominal width) */
+      for (let i = 1; i < pts.length; i++) { const p = ((pts[i][2] == null ? 0.5 : pts[i][2]) + (pts[i - 1][2] == null ? 0.5 : pts[i - 1][2])) / 2; ctx.lineWidth = Math.max(0.25, o.w * (0.3 + 1.4 * p)); ctx.beginPath(); ctx.moveTo(pts[i - 1][0], pts[i - 1][1]); ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); }
+    } else {
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length - 1; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my); }
+      ctx.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]); ctx.stroke();
+    }
+    ctx.globalAlpha = o.alpha == null ? 1 : o.alpha / 100;
+    const head = (from, to) => {
+      const ang = Math.atan2(to[1] - from[1], to[0] - from[0]), L = Math.max(14, o.w * 4);
+      ctx.beginPath(); ctx.moveTo(to[0], to[1]); ctx.lineTo(to[0] - L * Math.cos(ang - 0.45), to[1] - L * Math.sin(ang - 0.45));
+      ctx.moveTo(to[0], to[1]); ctx.lineTo(to[0] - L * Math.cos(ang + 0.45), to[1] - L * Math.sin(ang + 0.45)); ctx.stroke();
+    };
+    const n = pts.length, back = pts[Math.max(0, n - 1 - Math.min(6, n - 1))];
+    if (o.arrow >= 1) head(back, pts[n - 1]);
+    if (o.arrow === 2) head(pts[Math.min(6, n - 1)], pts[0]);
+  }
+  ctx.restore();
+};
+
+/* Board colour of a note, measured at the centre of notes on whiteboard.cloud.microsoft (2026-11-24). Keys are the flyout icon colours.
+   Colours marked est were not measured: they use the average lightening (40%) seen on the measured ones. */
+WB.NOTE_MID = { '#ffe6a1': '#fee77b', '#fbc19e': '#ffbc97', '#ed99c9': '#eeaed2', '#9be0ba': '#c3edd5', '#99d9ef': '#aed4f2', '#9fb0fa': '#c6cffd', '#ebebeb': '#ebebeb', '#b6b6b6': '#d2d2d2', '#fccd7a': '#fdd795', '#f18992': '#f4a1a8', '#cbe799': '#d6eab0', '#c9a3dd': '#e3afff' };
+WB.hex2rgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+WB.noteMid = (c) => { if (WB.NOTE_MID[c]) return WB.hex2rgb(WB.NOTE_MID[c]); if (!/^#[0-9a-f]{6}$/i.test(c)) return null; return WB.hex2rgb(c).map(v => Math.round(v + 0.4 * (255 - v))); }; 
+WB.noteGrad = (c, k) => { const m = WB.noteMid(c); if (!m) return c; const f = k > 0 ? m.map(v => v + k * (255 - v)) : m.map(v => v + k * (255 - v)); return 'rgb(' + f.map(v => Math.max(0, Math.min(255, Math.round(v)))).join(',') + ')'; };
+WB.drawObj = (ctx, o, redraw) => {
+  switch (o.t) {
+    case 'stroke': WB.drawStroke(ctx, o); break;
+    case 'note': {
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.36)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
+      ctx.fillStyle = WB.noteGrad(o.color, 0); ctx.beginPath(); ctx.roundRect(o.x, o.y, o.w, o.h, 4); ctx.fill(); ctx.restore();
+      const g = ctx.createLinearGradient(o.x, o.y, o.x + o.w, o.y + o.h); g.addColorStop(0, WB.noteGrad(o.color, 0.24)); g.addColorStop(1, WB.noteGrad(o.color, -0.24));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(o.x, o.y, o.w, o.h, 4); ctx.fill();
+      { const fs = o.fs || 28, fam = WB.famOf(o.ff, WB.FONT), pre = (o.bold ? 'bold ' : '') + fs + 'px ';
+        const saved = WB.FONT; WB.FONT = fam;
+        if (o.text) { ctx.save(); ctx.font = pre + fam; WB.drawLabel(ctx, o.text, o.x + 12, o.y + 12, o.w - 24, o.h - 24, (o.bold ? 'bold ' : '') + fs, '#201f1e', 'left', 'top'); ctx.restore(); }
+        else if (WB.placeholderFor === o) { WB.drawLabel(ctx, 'Add text', o.x + 12, o.y + 12, o.w - 24, o.h - 24, fs, 'rgba(0,0,0,.4)', 'left', 'top'); }
+        WB.FONT = saved;
+        if (o.liked) { ctx.save(); ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 3; ctx.beginPath(); ctx.roundRect(o.x + 17, o.y + o.h - 35, 36, 26, 13); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = '#201f1e'; ctx.font = '15px "Segoe UI Emoji","Segoe UI",sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText('\u{1F44D} 1', o.x + 35, o.y + o.h - 22); ctx.restore(); } }
+      break;
+    }
+    case 'text': {
+      const fam = WB.famOf(o.ff, WB.FONT), fw = o.bold ? 'bold ' : '';
+      ctx.font = `${fw}${o.size}px ${fam}`; const saved = WB.FONT; WB.FONT = fam;
+      const lines = WB.wrap(ctx, o.text, (o.w || 400) - 24); WB.FONT = saved; ctx.font = `${fw}${o.size}px ${fam}`;
+      ctx.fillStyle = o.color || '#201f1e'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+      if (!o.text && WB.placeholderFor === o) { ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillText('Start typing', o.x + 12, o.y + 15); }
+      else { const fb = WB.isRTL(o.text, false); lines.forEach((l, i) => WB.fillLine(ctx, l, o.x + 12, o.x + (o.w || 400) - 12, o.y + 15 + i * o.size * 1.3, 'left', fb)); }
+      o.h = Math.max(69, lines.length * o.size * 1.3 + 30);
+      break;
+    }
+    case 'shape': {
+      ctx.save(); const LW = o.lw || 3; ctx.lineWidth = LW; ctx.strokeStyle = o.stroke || '#2b2b2b'; ctx.lineJoin = o.head && o.head !== 'open' ? 'miter' : 'round'; ctx.lineCap = o.dash || o.head ? 'butt' : 'round';
+      if (WB.LINES.includes(o.kind)) {
+        if (o.kind === 'dashed') ctx.setLineDash(o.dash ? o.dash.map(v => v * LW) : [10, 8]); else if (o.dash) ctx.setLineDash(o.dash.map(v => v * LW));
+        const HS = o.head || 'open', hl = Math.max(10, LW * 4.5 + 6) * (o.hs || 1), hw = hl * 0.42;
+        /* arrowhead styles: open V, filled triangle, hollow triangle (UML inheritance), half (sequence-diagram async), diamond, hollow diamond (UML aggregation), circle, crow's foot (ER), bar, none */
+        const head = (fx, fy, tx, ty) => { if (HS === 'none') return; const a = Math.atan2(ty - fy, tx - fx), ca = Math.cos(a), sa = Math.sin(a), P = (l, w) => [tx - l * ca - w * sa, ty - l * sa + w * ca]; const L = (pts, close) => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); if (close) ctx.closePath(); };
+          ctx.setLineDash([]);
+          if (HS === 'open') { L([P(hl, -hw * 1.1), [tx, ty], P(hl, hw * 1.1)]); ctx.stroke(); }
+          else if (HS === 'filled' || HS === 'hollow') { L([[tx, ty], P(hl, -hw), P(hl, hw)], true); ctx.save(); ctx.fillStyle = HS === 'filled' ? ctx.strokeStyle : (o.bgfill || '#ffffff'); ctx.fill(); ctx.restore(); ctx.stroke(); }
+          else if (HS === 'half') { L([P(hl, -hw * 1.2), [tx, ty]]); ctx.stroke(); }
+          else if (HS === 'diamond' || HS === 'hdiamond') { L([[tx, ty], P(hl * .6, -hw), P(hl * 1.2, 0), P(hl * .6, hw)], true); ctx.save(); ctx.fillStyle = HS === 'diamond' ? ctx.strokeStyle : (o.bgfill || '#ffffff'); ctx.fill(); ctx.restore(); ctx.stroke(); }
+          else if (HS === 'circle') { const r = hl * .32; ctx.beginPath(); ctx.arc(tx - r * ca, ty - r * sa, r, 0, 7); ctx.save(); ctx.fillStyle = o.bgfill || '#ffffff'; ctx.fill(); ctx.restore(); ctx.stroke(); }
+          else if (HS === 'crow') { L([P(hl, -hw * 1.2), [tx, ty], P(hl, hw * 1.2)]); ctx.stroke(); L([P(hl, 0), [tx, ty]]); ctx.stroke(); }
+          else if (HS === 'bar') { L([P(0, -hw), P(0, hw)]); ctx.stroke(); } };
+        if (o.kind === 'elbow') { const p = WB.elbowPts(o); ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(p[i][0], p[i][1]); ctx.stroke(); }
+        else { ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x + o.w, o.y + o.h); ctx.stroke(); } ctx.setLineDash([]);
+        if (o.kind === 'elbow') { const e = WB.elbowEnd(o); head(e[0], e[1], e[2], e[3]); }
+        if (o.kind === 'arrow' || o.kind === 'darrow') head(o.x, o.y, o.x + o.w, o.y + o.h);
+        if (o.kind === 'darrow') head(o.x + o.w, o.y + o.h, o.x, o.y);
+        if (o.label) { const mx = o.x + o.w / 2, my = o.y + o.h / 2, fs = o.lfs || 15; ctx.save(); ctx.setLineDash([]); ctx.font = fs + 'px ' + (o.lff || WB.FONT); const lines = String(o.label).split('\n'), tw = Math.max(...lines.map(l => ctx.measureText(l).width)); if (o.lbg !== false && (o.lbg || Math.abs(o.h) > Math.abs(o.w))) { ctx.fillStyle = o.lbg || '#ffffff'; ctx.fillRect(mx - tw / 2 - 3, my - fs * lines.length / 2 - 2, tw + 6, fs * lines.length + 4); } ctx.fillStyle = o.lcolor || ctx.strokeStyle; ctx.textAlign = 'center'; ctx.textBaseline = Math.abs(o.h) > Math.abs(o.w) ? 'middle' : 'alphabetic'; lines.forEach((l, i) => ctx.fillText(l, mx, Math.abs(o.h) > Math.abs(o.w) ? my - (lines.length - 1) * fs / 2 + i * fs : my - 6 - (lines.length - 1 - i) * fs * 1.15 - LW / 2)); ctx.restore(); }
+      } else {
+        if (o.kind === 'dev' && typeof WBDEV !== 'undefined') { /* device symbol: original artwork from devices.js, label under the icon */
+          WBDEV.draw(ctx, o.dev, o.x, o.y, o.w, o.h, o.fill || '#cfeae4', o.stroke || '#1f2a30');
+          if (o.text) WB.drawLabel(ctx, o.text, o.x - 30, o.y + o.h + 4, o.w + 60, 40, (o.bold ? 'bold ' : '') + (o.fs || 16), '#201f1e', 'center', 'top');
+          ctx.restore(); break;
+        }
+        WB.shapePath(ctx, o); ctx.fillStyle = o.fill || '#99c9ef'; ctx.fill(); ctx.strokeStyle = o.stroke || '#1f1f1f'; ctx.lineWidth = o.lw || 2; ctx.stroke();
+        if (o.text) WB.drawLabel(ctx, o.text, o.x + 8, o.y + 8, o.w - 16, o.h - 16, (o.bold ? 'bold ' : '') + (o.fs || 18), o.tc || (WB.isDark(o.fill || '#99c9ef') ? '#fff' : '#201f1e'), 'center', 'middle');
+        else if (WB.placeholderFor === o) { ctx.font = 'bold 18px "Segoe UI",sans-serif'; ctx.fillStyle = 'rgba(0,0,0,.34)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Add text', o.x + o.w / 2, o.y + o.h / 2); }
+      }
+      ctx.restore(); break;
+    }
+    case 'react': { const rr = (typeof window !== 'undefined' && window.WEB_REACT || []).find(r => r.e === o.emoji); const im = rr && WB.getImg(rr.u, typeof redraw === 'function' ? redraw : null); if (im) { ctx.drawImage(im, o.x, o.y, o.size, o.size); break; } if (rr) break; }
+    ctx.font = `${o.size * 0.82}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(o.emoji, o.x + o.size / 2, o.y + o.size / 2 + o.size * 0.04); ctx.textAlign = 'left'; break;
+    case 'comment': {
+      /* pin path: web comment hint SVG (34x34 bubble, gradient #3ECCFD..#0C34FB); the web fills it light grey while the composer is open */
+      const g = ctx.createLinearGradient(o.x + 34, o.y + 34, o.x, o.y); g.addColorStop(0, '#0c34fb'); g.addColorStop(1, '#3eccfd');
+      ctx.save(); ctx.translate(o.x, o.y); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1;
+      const pp = new Path2D('M17.0003 0.5C7.88757 0.5 0.500265 7.8873 0.500265 17C0.500265 19.7134 1.15635 22.2774 2.31948 24.5385L0.545052 31.6362C0.417261 32.1474 0.567034 32.6881 0.939605 33.0607C1.31218 33.4332 1.85291 33.583 2.36407 33.4552L9.46179 31.6808C11.7228 32.8439 14.2869 33.5 17.0003 33.5C26.113 33.5 33.5003 26.1127 33.5003 17C33.5003 7.8873 26.113 0.5 17.0003 0.5Z');
+      ctx.fillStyle = WB.placeholderFor === o ? '#ebebeb' : '#fff'; ctx.fill(pp); ctx.shadowColor = 'transparent'; ctx.strokeStyle = g; ctx.lineWidth = 2.5; ctx.stroke(pp); ctx.restore();
+      if (o.text) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(o.x + 40, o.y, 210, 56, 8); ctx.fill(); ctx.restore(); WB.drawLabel(ctx, o.text, o.x + 48, o.y + 8, 194, 42, 14, '#201f1e', 'left', 'top'); }
+      break;
+    }
+    case 'image': { const im = WB.getImg(o.src, redraw); if (im) ctx.drawImage(im, o.x, o.y, o.w, o.h); else { ctx.fillStyle = '#ddd'; ctx.fillRect(o.x, o.y, o.w, o.h); } break; }
+    case 'doc': {
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2; ctx.fillStyle = '#fff'; ctx.fillRect(o.x, o.y, o.w, o.h); ctx.restore();
+      ctx.fillStyle = '#4f6bed'; ctx.fillRect(o.x, o.y, o.w, 34); ctx.font = `600 15px ${WB.FONT}`; ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(WB.clip(ctx, o.name, o.w - 20), o.x + 10, o.y + 17);
+      WB.drawLabel(ctx, o.text, o.x + 10, o.y + 44, o.w - 20, o.h - 54, 13, '#333', 'left', 'top');
+      break;
+    }
+  }
+};
+WB.clip = (ctx, s, w) => { s = String(s); while (s.length > 3 && ctx.measureText(s).width > w) s = s.slice(0, -2); return s; };
+WB.drawLabel = (ctx, text, x, y, w, h, size, color, align, valign) => {
+  if (!text) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(x - 2, y - 2, w + 4, h + 4); ctx.clip();
+  ctx.font = (typeof size === 'string' ? size.replace('bold ', '') * 1 : size) ? `${typeof size === 'string' && size.startsWith('bold') ? 'bold ' : ''}${parseFloat(String(size).replace('bold ', ''))}px ${WB.FONT}` : ''; ctx.fillStyle = color; ctx.textBaseline = 'top'; ctx.textAlign = align; size = parseFloat(String(size).replace('bold ', ''));
+  const lines = WB.wrap(ctx, text, w), lh = size * 1.3, th = lines.length * lh;
+  let ty = valign === 'middle' ? y + Math.max(0, (h - th) / 2) : y;
+  const fb = WB.isRTL(text, false);
+  lines.forEach((l, i) => WB.fillLine(ctx, l, x, x + w, ty + i * lh, align, fb));
+  ctx.restore();
+};
+
+// Patterns and colours seen in Microsoft's own animation of Format background (the 2021 "new Whiteboard" blog, see README):
+// dots, horizontal lines, diagonal crosshatch, square grid; colours sampled from that animation. Pink, green and the
+// charcoal board are NOT seen in it (unverified, my own picks). Black is the "dark mode" the same blog mentions.
+WB.BG_PATTERNS = ['none', 'dots', 'lines', 'diagonal', 'grid', 'dots-lg', 'grid-lg', 'lines-wide', 'vlines']; // first five: seen in Microsoft's animation; last four: my extras, unverified
+WB.BG_COLORS = ['#ffffff', '#ebebeb', '#e3cbeb', '#cbebf3', '#f3e393', '#f6d5dd', '#d4ecd6', '#2b2b2b', '#000000'];
+WB.drawBackground = (ctx, W, H, board, v) => {
+  ctx.fillStyle = board.bgColor || '#ffffff'; ctx.fillRect(0, 0, W, H);
+  const pat = board.bg || 'none'; if (pat === 'none') return;
+  const base = { dots: 20, lines: 48, diagonal: 24, grid: 20, 'dots-lg': 40, 'grid-lg': 40, 'lines-wide': 80, vlines: 48 }[pat] || 24;
+  const step = base * v.z; if (step < 6) return;
+  const ox = ((v.x % step) + step) % step, oy = ((v.y % step) + step) % step;
+  const dark = WB.isDark(board.bgColor);
+  ctx.fillStyle = ctx.strokeStyle = dark ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.13)'; ctx.lineWidth = Math.max(1, v.z);
+  if (pat.startsWith('dots')) { for (let x = ox; x < W; x += step) for (let y = oy; y < H; y += step) { ctx.beginPath(); ctx.arc(x, y, Math.max(1, 1.3 * v.z), 0, 6.283); ctx.fill(); } return; }
+  ctx.beginPath();
+  if (pat.startsWith('grid') || pat === 'vlines') for (let x = ox; x < W; x += step) { ctx.moveTo(Math.round(x) + .5, 0); ctx.lineTo(Math.round(x) + .5, H); }
+  if (pat.startsWith('grid') || pat.startsWith('lines')) for (let y = oy; y < H; y += step) { ctx.moveTo(0, Math.round(y) + .5); ctx.lineTo(W, Math.round(y) + .5); }
+  if (pat === 'diagonal') { for (let x = ox - H; x < W + H; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x + H, H); ctx.moveTo(x, H); ctx.lineTo(x + H, 0); } }
+  ctx.stroke();
+};
+WB.isDark = (c) => { const n = parseInt((c || '#fff').slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) < 110; };
+
+/* font family stack for a text style key; Dune Rise has Latin letters, digits and basic punctuation only, other scripts (Arabic) fall back to the normal UI font */
+WB.FONTPACK = [['Times (Tinos)', 0], ['Arial (Arimo)', 0], ['STIX Two Text', 0], ['Computer Modern', 0], ['Cairo', 1], ['Tajawal', 1], ['Amiri', 1], ['Almarai', 1], ['IBM Plex Sans Arabic', 1], ['Noto Naskh Arabic', 1], ['Noto Kufi Arabic', 1], ['Lateef', 1], ['Reem Kufi', 1], ['Harmattan', 1], ['Scheherazade New', 1], ['Inter', 0], ['Roboto', 0], ['Open Sans', 0], ['Lora', 0], ['Merriweather', 0], ['JetBrains Mono', 0], ['Caveat', 0], ['El Messiri', 1], ['Markazi Text', 1], ['Changa', 1], ['Mada', 1], ['Rakkas', 1], ['Lalezar', 1], ['Katibeh', 1], ['Aref Ruqaa', 1], ['Baloo Bhaijaan 2', 1], ['Mirza', 1], ['Playpen Sans Arabic', 1], ['Readex Pro', 1], ['Rubik', 1], ['Lemonada', 1], ['Alexandria', 1], ['Vazirmatn', 1], ['Noto Sans Arabic', 1], ['Kufam', 1], ['Poppins', 0], ['Montserrat', 0], ['Playfair Display', 0], ['Oswald', 0], ['Bebas Neue', 0], ['Pacifico', 0], ['Patrick Hand', 0], ['Fira Code', 0], ['Source Code Pro', 0], ['Nunito', 0], ['Raleway', 0], ['Dancing Script', 0], ['Permanent Marker', 0], ['Space Grotesk', 0], ['DM Serif Display', 0]]; /* [name, arabic]. Files: src/fontpack/, CSS: src/fontpack.css, licenses: src/fontpack/LICENSES.txt */
+WB.famOf = (ff, dflt) => typeof ff === 'string' && ff.startsWith('f:') && WB.FONTPACK.some(f => 'f:' + f[0] === ff) ? '"' + ff.slice(2) + '",' + (dflt === 'inherit' ? WB.FONT : dflt) : ff === 'hand' ? '"Segoe Print","Comic Sans MS",cursive' : ff === 'serif' ? 'Georgia,"Times New Roman",serif' : ff === 'dune' ? '"Dune Rise",' + (dflt === 'inherit' ? WB.FONT : dflt) : dflt;
+
+/* offscreen render of a whole board (export + thumbnails) */
+WB.renderBoard = (board, maxW, maxH, pad, maxS) => { /* the Dune Rise font is loaded at startup, see app.js */
+  const objs = board.objs; let b = null;
+  for (const o of objs) { const q = WB.bbox(o); if (!b) b = { x: q.x, y: q.y, x2: q.x + q.w, y2: q.y + q.h }; else { b.x = Math.min(b.x, q.x); b.y = Math.min(b.y, q.y); b.x2 = Math.max(b.x2, q.x + q.w); b.y2 = Math.max(b.y2, q.y + q.h); } }
+  if (!b) b = { x: 0, y: 0, x2: 400, y2: 260 };
+  pad = pad || 0; const w = b.x2 - b.x + 2 * pad, h = b.y2 - b.y + 2 * pad;
+  const s = Math.min(maxW / w, maxH / h, maxS || 2);
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+  const ctx = c.getContext('2d'); WB.drawBackground(ctx, c.width, c.height, board, { x: (-b.x + pad) * s, y: (-b.y + pad) * s, z: s });
+  ctx.setTransform(s, 0, 0, s, (-b.x + pad) * s, (-b.y + pad) * s);
+  for (const o of objs) WB.drawObj(ctx, o);
+  return c;
+};
+
+
+/* Board to PDF, fully offline, no library. One page (A4, portrait or landscape to match the board shape, 24 pt margin). The whole board
+   content plus padding is rendered to one lossless raster (zlib/Flate RGB) and placed at natural size (1 CSS px = 0.75 pt), shrunk only
+   if it does not fit, centred. Text is therefore not selectable in the PDF. Returns a Blob. */
+WB.makePdf = async (board, title) => {
+  /* up to 4 px per board unit (about 384 dpi at 100%), at most 8192 px on the long side and about 36 million pixels, so zooming in a PDF viewer stays sharp much longer than the old 2 px per unit. Still a raster: text is not selectable and zooming far enough will pixelate. */
+  let b0 = null; for (const o of board.objs) { const q = WB.bbox(o); if (!b0) b0 = { x: q.x, y: q.y, x2: q.x + q.w, y2: q.y + q.h }; else { b0.x = Math.min(b0.x, q.x); b0.y = Math.min(b0.y, q.y); b0.x2 = Math.max(b0.x2, q.x + q.w); b0.y2 = Math.max(b0.y2, q.y + q.h); } }
+  const bw0 = b0 ? b0.x2 - b0.x + 60 : 460, bh0 = b0 ? b0.y2 - b0.y + 60 : 320, MAXPX = 8192, cap = Math.min(4, Math.sqrt(36e6 / (bw0 * bh0)));
+  const c = WB.renderBoard(board, MAXPX, MAXPX, 30, Math.max(0.5, cap));
+  const w = c.width, h = c.height, ctx = c.getContext('2d'), rgba = ctx.getImageData(0, 0, w, h).data;
+  const rgb = new Uint8Array(w * h * 3); for (let i = 0, j = 0; i < rgba.length; i += 4) { rgb[j++] = rgba[i]; rgb[j++] = rgba[i + 1]; rgb[j++] = rgba[i + 2]; }
+  const deflate = async (u8) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  // natural size in points: the canvas was rendered at scale s (<= 4) from board units, so 1 board unit = 0.75 pt
+  let b = b0;
+  if (!b) b = { x: 0, y: 0, x2: 400, y2: 260 };
+  const bw = (b.x2 - b.x + 60) * 0.75, bh = (b.y2 - b.y + 60) * 0.75;
+  const land = bw >= bh, PW = land ? 841.89 : 595.28, PH = land ? 595.28 : 841.89, M = 24, uw = PW - 2 * M, uh = PH - 2 * M;
+  const k = Math.min(1, uw / bw, uh / bh);
+  /* A board that would shrink below 60% on one page is split over several A4 pages at natural size (tiles read left to right, top to bottom; at most 36 pages). */
+  const cols = Math.ceil(bw / uw), rows = Math.ceil(bh / uh), tiled = k < 0.6 && cols * rows <= 36 && cols * rows > 1;
+  const pages = [];
+  if (!tiled) { pages.push({ img: { rgb, w, h }, dx: (PW - bw * k) / 2, dy: (PH - bh * k) / 2, dw: bw * k, dh: bh * k }); }
+  else {
+    for (let r = 0; r < rows; r++) for (let cI = 0; cI < cols; cI++) {
+      const tx0 = cI * uw, ty0 = r * uh, tw = Math.min(uw, bw - tx0), th = Math.min(uh, bh - ty0);
+      const px0 = Math.floor(tx0 / bw * w), py0 = Math.floor(ty0 / bh * h), pw = Math.max(1, Math.min(w - px0, Math.round(tw / bw * w))), ph = Math.max(1, Math.min(h - py0, Math.round(th / bh * h)));
+      const sl = new Uint8Array(pw * ph * 3); for (let y = 0; y < ph; y++) sl.set(rgb.subarray(((py0 + y) * w + px0) * 3, ((py0 + y) * w + px0 + pw) * 3), y * pw * 3);
+      pages.push({ img: { rgb: sl, w: pw, h: ph }, dx: M, dy: PH - M - th, dw: tw, dh: th });
+    }
+  }
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const put = (x) => { const u = typeof x === 'string' ? enc.encode(x) : x; parts.push(u); len += u.length; };
+  const obj = (n, body, stream) => { offs[n] = len; put(n + ' 0 obj\n' + body); if (stream) { put('\nstream\n'); put(stream); put('\nendstream'); } put('\nendobj\n'); };
+  const f = (v) => v.toFixed(3).replace(/\.?0+$/, '');
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const t = String(title || 'Whiteboard').replace(/[^\x20-\x7E]/g, '?').replace(/[()\\]/g, '');
+  const n = pages.length, infoNo = 3 + 3 * n;
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [' + pages.map((_, i) => (3 + 3 * i) + ' 0 R').join(' ') + '] /Count ' + n + ' >>');
+  for (let i = 0; i < n; i++) {
+    const pg = pages[i], base = 3 + 3 * i, comp = await deflate(pg.img.rgb);
+    obj(base, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f(PW) + ' ' + f(PH) + '] /Resources << /XObject << /Im0 ' + (base + 2) + ' 0 R >> >> /Contents ' + (base + 1) + ' 0 R >>');
+    const cs = 'q ' + f(pg.dw) + ' 0 0 ' + f(pg.dh) + ' ' + f(pg.dx) + ' ' + f(pg.dy) + ' cm /Im0 Do Q';
+    obj(base + 1, '<< /Length ' + cs.length + ' >>', enc.encode(cs));
+    obj(base + 2, '<< /Type /XObject /Subtype /Image /Width ' + pg.img.w + ' /Height ' + pg.img.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ' + comp.length + ' >>', comp);
+  }
+  obj(infoNo, '<< /Title (' + t + ') /Producer (' + (window.APP_NAME || 'Whiteboard') + ' offline) >>');
+  const xr = len; let x = 'xref\n0 ' + (infoNo + 1) + '\n0000000000 65535 f \n'; for (let i = 1; i <= infoNo; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  put(x + 'trailer\n<< /Size ' + (infoNo + 1) + ' /Root 1 0 R /Info ' + infoNo + ' 0 R >>\nstartxref\n' + xr + '\n%%EOF\n');
+  return new Blob(parts, { type: 'application/pdf' });
+};
+
+/* Partial erase: cut points within radius r of w out of a stroke (resampled to <= r/2 spacing), keeping the pieces as separate strokes with the same style. */
+WB.erasePartial = function (o, w, r) {
+  const src = o.pts, pts = []; const step = Math.max(0.5, r / 2);
+  for (let i = 0; i < src.length; i++) {
+    if (i === 0) { pts.push(src[i].slice()); continue; }
+    const a = src[i - 1], b = src[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(d / step));
+    for (let k = 1; k <= n; k++) { const t = k / n; pts.push(b.map((v, j) => a[j] + (v - a[j]) * t)); }
+  }
+  const m = r + o.w / 2, pieces = []; let cur = [];
+  for (const p of pts) { if (Math.hypot(p[0] - w.x, p[1] - w.y) <= m) { if (cur.length) pieces.push(cur); cur = []; } else cur.push(p); }
+  if (cur.length) pieces.push(cur);
+  return pieces.map(pp => { const c = JSON.parse(JSON.stringify(Object.assign({}, o, { pts: null }))); c.pts = pp; c.id = WB.uid(); return c; });
+};
+
+/* Connector glue (web 2026-11-25, one sample): a line end dropped on a closed shape attaches to the nearest of the 4 side midpoints and follows the shape when it moves. Only one web sample was observed (a straight connector onto a circle); other shapes, rotation and elbow routing are unverified. */
+WB.sites = (s) => [[s.x + s.w, s.y + s.h / 2], [s.x + s.w / 2, s.y + s.h], [s.x + s.w / 2, s.y], [s.x, s.y + s.h / 2]];
+WB.isClosed = (o) => o.t === 'shape' && !WB.LINES.includes(o.kind);
+WB.attachAt = (objs, line, which, pt, tol) => {
+  const k = which === 'p1' ? 'a1' : 'a2', sk = which === 'p1' ? 's1' : 's2'; delete line[k]; delete line[sk];
+  for (let i = objs.length - 1; i >= 0; i--) {
+    const s = objs[i]; if (!WB.isClosed(s) || s === line) continue;
+    if (pt.x < s.x - tol || pt.x > s.x + s.w + tol || pt.y < s.y - tol || pt.y > s.y + s.h + tol) continue;
+    let best = 0, bd = 1e18; WB.sites(s).forEach((p, j) => { const d = Math.hypot(p[0] - pt.x, p[1] - pt.y); if (d < bd) { bd = d; best = j; } });
+    line[k] = s.id; line[sk] = best; return true;
+  }
+  return false;
+};
+WB.relink = (objs) => {
+  let by = null;
+  for (const o of objs) {
+    if (o.t !== 'shape' || !(o.a1 || o.a2) || !WB.LINES.includes(o.kind)) continue;
+    by = by || new Map(objs.map(x => [x.id, x]));
+    let x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
+    if (o.a1) { const s = by.get(o.a1); if (s && WB.isClosed(s)) { const p = WB.sites(s)[o.s1 || 0]; x1 = p[0]; y1 = p[1]; } else { delete o.a1; delete o.s1; } }
+    if (o.a2) { const s = by.get(o.a2); if (s && WB.isClosed(s)) { const p = WB.sites(s)[o.s2 || 0]; x2 = p[0]; y2 = p[1]; } else { delete o.a2; delete o.s2; } }
+    o.x = x1; o.y = y1; o.w = x2 - x1; o.h = y2 - y1;
+  }
+};
+
