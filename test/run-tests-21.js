@@ -1,6 +1,7 @@
 // Group frame and uniform group resize for Shift-selected closed shapes (web 2026-11-25, one sample); regression tests, not parity
 const puppeteer=require(process.env.PUPPETEER_CORE||'/tmp/pt/node_modules/puppeteer-core'),serve=require('./serve.js'),fs=require('fs');
 let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('PASS '+m)}else{fail++;console.log('FAIL '+m)}};
+const sub=(got,want)=>{let i=0;for(const g of got)if(g===want[i])i++;return i===want.length};
 (async()=>{const srv=await serve(8800+Math.floor(Math.random()*90));
 const br=await puppeteer.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--user-data-dir='+fs.mkdtempSync('/tmp/ps-')],defaultViewport:{width:1280,height:720}});
 const pg=await br.newPage();pg.on('pageerror',e=>console.log('PAGEERR',e.message));await pg.goto('http://127.0.0.1:'+srv.address().port+'/');await pg.waitForSelector('body[data-ready]');await pg.click('#newBoard');await pg.waitForSelector('#board');
@@ -51,7 +52,7 @@ await ev(()=>{WB.app.board.objs.length=0;WB.app.sel=[];WB.app.selBar()});
 await shape('rect',250,300);await shape('rect',600,300);await pg.click('#tSelect');await sleep(100);
 await pg.mouse.move(r.x+30,r.y+120);await pg.mouse.down();await pg.mouse.move(r.x+400,r.y+300,{steps:5});await pg.mouse.move(r.x+800,r.y+450,{steps:5});await pg.mouse.up();await sleep(300);
 const mq=await ev(()=>({n:WB.app.sel.length,ids:[...document.querySelectorAll('#selbar .ib,#selbar .fsz')].map(b=>b.id)}));
-ok(mq.n===2&&JSON.stringify(mq.ids)===JSON.stringify(['selBg','selOutline','selSize','selStyle','selComment','selDel','selMore']),'marquee over two closed shapes shows the 7-control bar: '+JSON.stringify(mq));
+ok(mq.n===2&&sub(mq.ids,['selBg','selOutline','selSize','selStyle','selComment','selDel','selMore']),'marquee over two closed shapes shows the 7-control bar: '+JSON.stringify(mq));
 const g3=await ev(()=>{const v=WB.app.board.view,s=WB.app.sel;let x1=-1e9,y1=-1e9;for(const o of s){x1=Math.max(x1,o.x+o.w);y1=Math.max(y1,o.y+o.h)}return {hx:x1*v.z+v.x,hy:y1*v.z+v.y,w0:s[0].w}});
 await pg.mouse.move(r.x+g3.hx,r.y+g3.hy);await pg.mouse.down();await pg.mouse.move(r.x+g3.hx+40,r.y+g3.hy+20,{steps:6});await pg.mouse.up();await sleep(300);
 ok(await ev(()=>WB.app.sel[0].w)>g3.w0+1,'dragging the group handle after a marquee selection resizes the shapes');

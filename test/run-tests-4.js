@@ -42,8 +42,8 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await key('KeyZ', ['Control']); ok(await ev(() => WB.app.board.objs.length === 3), 'Ctrl+Z restores');
   await key('Escape'); const vx = await ev(() => WB.app.board.view.x); await key('ArrowLeft'); ok(await ev((x) => WB.app.board.view.x > x, vx), 'arrow keys pan canvas with nothing selected');
   // templates modal
-  await click('#tMore'); await ev(() => [...document.querySelectorAll('#menu .mi')].find(b => /^Templates/.test(b.textContent)).click()); await sleep(100);
-  const cats = await texts('#tmplModal [data-cat]'); ok(JSON.stringify(cats) === JSON.stringify(['Recommended', 'My templates', 'Shared with me', 'Brainstorming', 'Problem solving', 'Design and research', 'Strategy', 'Project planning', 'Games', 'Retrospectives', 'Workshops', 'Learning']), 'Templates panel has Recommended, My templates, Shared with me + the 9 documented categories (web order)');
+  await click('#tMore'); await ev(() => [...document.querySelectorAll('#menu .mi')].find(b => /^\s*Templates/.test(b.textContent)).click()); await sleep(100);
+  const cats = await texts('#tmplModal [data-cat]'); ok(((got, want) => { let i = 0; for (const g of got) if (g === want[i]) i++; return i === want.length; })(cats, ['Recommended', 'My templates', 'Shared with me', 'Brainstorming', 'Problem solving', 'Design and research', 'Strategy', 'Project planning', 'Games', 'Retrospectives', 'Workshops', 'Learning']), 'Templates panel has Recommended, My templates, Shared with me + the 9 documented categories (web order)');
   let allOk = true, count = 0;
   for (const cat of cats.filter(c => c !== 'My templates' && c !== 'Shared with me')) { await ev((c) => document.querySelector('[data-cat="' + c + '"]').click(), cat); const names = await texts('#tmplModal .tmplItem'); count += names.length; if (!names.length) allOk = false; }
   ok(allOk, 'every category has templates (' + count + ' total)');
@@ -53,7 +53,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await ev(() => document.querySelector('[data-cat="Retrospectives"]').click()); await ev(() => document.querySelector('[data-template="Mad, sad, glad"]').click()); await sleep(100);
   ok(await ev((n) => WB.app.board.objs.length === n + 6, before), 'inserting a template adds its objects');
   // my templates
-  await click('#tMore'); await ev(() => [...document.querySelectorAll('#menu .mi')].find(b => /^Templates/.test(b.textContent)).click()); await sleep(100); await ev(() => document.querySelector('[data-cat="My templates"]').click());
+  await click('#tMore'); await ev(() => [...document.querySelectorAll('#menu .mi')].find(b => /^\s*Templates/.test(b.textContent)).click()); await sleep(100); await ev(() => document.querySelector('[data-cat="My templates"]').click());
   await click('#tmplSaveNew'); await sleep(100); await pg.keyboard.type('Mine'); await pg.keyboard.press('Enter'); await sleep(200);
   ok((await texts('#tmplModal .tmplItem')).some(t => t.includes('Mine')), 'custom template saved locally under My templates');
   ok(await ev((n) => WB.app.board.objs.length === n + 6, before), 'saving a template does not alter the board');

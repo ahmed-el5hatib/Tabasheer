@@ -15,7 +15,7 @@ const png=async()=>ev(async()=>{await new Promise(r=>setTimeout(r,600));const c=
 const p0=await png();ok(p0.n>5000,'PNG export renders non-blank content for the new objects '+JSON.stringify(p0));
 // reaction pixels: crop around reaction in export (scale by bbox)
 await ev(async()=>{await new Promise(r=>setTimeout(r,300))});const dataUrl=await ev(()=>WB.renderBoard(WB.app.board,1200,1200,20).toDataURL('image/png'));fs.writeFileSync('/tmp/t15-export.png',Buffer.from(dataUrl.split(',')[1],'base64'));
-const rx=await ev(async()=>{const c=WB.renderBoard(WB.app.board,1200,1200,20);const x=c.getContext('2d');const d=x.getImageData(20,20,90,90).data;let col=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>0&&(d[i]>200&&d[i+1]<140))col++;return col});
+const rx=await ev(async()=>{const c=WB.renderBoard(WB.app.board,1200,1200,20);const x=c.getContext('2d');const d=x.getImageData(20,20,90,90).data;let col=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>0&&(d[i]>200&&d[i+1]<200&&d[i+2]<120))col++;return col});
 ok(rx>50,'exported reaction image has reaction colours (' + rx + ' px)');
 // board-file save: capture the saved JSON via same serialisation
 const file=await ev(()=>JSON.stringify({app:'whiteboard-offline',version:1,board:WB.app.board}));

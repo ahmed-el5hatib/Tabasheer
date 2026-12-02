@@ -21,7 +21,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 Note: these were chosen by visual match against the owner's screenshots. It is not verified that Microsoft Whiteboard uses exactly these assets.
 
 --- Icons and artwork ---
-See NOTICE-ICONS.md. The toolbar, menu and panel artwork is original or open-licensed (Lucide ISC, Twemoji CC-BY 4.0, Fluent UI System Icons MIT).
+See NOTICE-ICONS.md.
 
 Dune Rise (src/fonts/Dune_Rise.ttf)
 Copyright (c) 2021, Fontswan (https://fontswan.com), with Reserved Font Name Dune Rise. Licensed under the SIL Open Font License 1.1; the full licence text is in src/fonts/Dune_Rise-OFL-License.txt. Obtained from https://www.dafont.com/dune-rise.font on 2026-11-25. The font file is unmodified and is not sold by itself. It covers Latin letters, digits and basic punctuation only (97 characters); Arabic text in this style falls back to the normal UI font.
