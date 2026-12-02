@@ -12,9 +12,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: choco install nsis -y --no-progress
-        # the build script itself refuses NSIS older than 3.13, so a too-old choco package fails loudly
       - run: npm ci
       - run: npm run dist
+        env:
+          MAKENSIS: 'C:\Program Files (x86)\NSIS\makensis.exe'
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: 'dist/Whiteboard-Setup-*.exe' }
   linux:
@@ -24,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - run: npm run dist:linux
+      - run: npx electron-builder --linux AppImage deb --x64 --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: linux
