@@ -33,3 +33,4 @@ Thumbs.db
 # Releases folder: build output lands here, but binaries belong on GitHub Releases, not in commits.
 Releases/*
 !Releases/.gitkeep
+test/shots/
