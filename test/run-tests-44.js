@@ -1,0 +1,25 @@
+// Command palette (Ctrl+K): opens, lists toolbar + More items, filters, runs a command, Escape closes; works at phone width.
+const puppeteer=require(process.env.PUPPETEER_CORE||'/tmp/pt/node_modules/puppeteer-core'),serve=require('./serve.js'),fs=require('fs');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('PASS '+m)}else{fail++;console.log('FAIL '+m)}};
+const OUT=process.env.SHOTS||'/tmp/pal';fs.mkdirSync(OUT,{recursive:true});
+(async()=>{const srv=await serve(8500+Math.floor(Math.random()*90));
+const br=await puppeteer.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--user-data-dir='+fs.mkdtempSync('/tmp/pq-')]});
+const pg=await br.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));await pg.setViewport({width:1280,height:720});
+await pg.goto('http://127.0.0.1:'+srv.address().port+'/');await pg.waitForSelector('body[data-ready]');await pg.click('#newBoard');await pg.waitForSelector('#board');await sleep(500);
+const key=async(k)=>{await pg.keyboard.down('Control');await pg.keyboard.press(k);await pg.keyboard.up('Control');await sleep(250)};
+await key('k');ok(!!(await pg.$('.palette')),'Ctrl+K opens the palette');
+ok(await pg.evaluate(()=>!document.querySelector('.menu.moregrid')),'More menu is closed again after listing');
+const n=await pg.evaluate(()=>document.querySelectorAll('.palrow').length);ok(n>=15,'lists commands ('+n+')');
+await pg.screenshot({path:OUT+'/palette-open.png'});
+await pg.keyboard.type('templ');await sleep(200);
+const rows=await pg.evaluate(()=>[...document.querySelectorAll('.palrow span:first-child')].map(x=>x.textContent));ok(rows.length>0&&rows.every(r=>/templ/i.test(r)),'filter "templ": '+rows.join(' | '));
+await pg.screenshot({path:OUT+'/palette-filter.png'});
+await pg.keyboard.press('Escape');await sleep(200);ok(!(await pg.$('.palette')),'Escape closes it');
+await key('k');await pg.keyboard.type('inking');await sleep(200);await pg.keyboard.press('Enter');await sleep(400);
+ok(!(await pg.$('.palette')),'Enter runs and closes');ok(await pg.evaluate(()=>/ink/.test(WB.app.tool)||WB.app.tool==='pen'),'"inking" selected the ink tool (tool='+await pg.evaluate(()=>WB.app.tool)+')');
+await key('k');await pg.keyboard.type('Slideshow: fade');await sleep(200);await pg.keyboard.press('Enter');await sleep(400);ok(!(await pg.$('.palette')),'a More-menu item runs from the palette');
+await key('k');await key('k');ok(!(await pg.$('.palette')),'Ctrl+K again toggles it closed');
+await pg.close();const pg2=await br.newPage();pg2.on('pageerror',e=>errs.push(e.message));await pg2.setViewport({width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true});await pg2.goto('http://127.0.0.1:'+srv.address().port+'/');await pg2.waitForSelector('body[data-ready]');await pg2.tap('#newBoard');await pg2.waitForSelector('#board');await sleep(500);await pg2.keyboard.down('Control');await pg2.keyboard.press('k');await pg2.keyboard.up('Control');await sleep(300);const pg3=pg2;
+const r=await pg3.evaluate(()=>{const b=document.querySelector('.palette').getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&b.bottom<=innerHeight});ok(r,'palette fits at 390px');await pg3.screenshot({path:OUT+'/palette-phone.png'});
+ok(errs.length===0,'no page errors '+errs.join(';'));
+console.log(pass+' passed, '+fail+' failed');await br.close();srv.close();process.exit(fail?1:0)})();

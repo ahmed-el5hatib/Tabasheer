@@ -130,3 +130,14 @@ html[dir="rtl"] .card .name { padding-right: 0; padding-left: 28px; }
   .menu.moregrid { grid-auto-rows: 82px; max-height: calc(100vh - 120px); overflow-y: auto; }
   .menu.moregrid .mi { height: 82px; }
 }
+
+/* Command palette (Ctrl+K) */
+body.pal-harvest .menu { visibility: hidden; animation: none; }
+.palbg { display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; z-index: 60; }
+.modal.palette { width: min(520px, 92vw); padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 70vh; }
+.palin { width: 100%; box-sizing: border-box; padding: 10px 12px; font: inherit; font-size: 15px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); }
+.pallist { overflow-y: auto; display: flex; flex-direction: column; }
+.palrow { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; border-radius: 6px; cursor: pointer; }
+.palrow.on, .palrow:hover { background: var(--hover, rgba(0,0,0,.07)); }
+.palrow.none { opacity: .6; cursor: default; }
+.palhint { opacity: .55; font-size: 12px; }
