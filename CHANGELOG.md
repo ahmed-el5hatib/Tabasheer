@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- Fix: the Timer panel no longer jitters while counting. It was rebuilt every tick and replayed its pop-in animation each time; it now updates without the animation, and digits have a fixed width.
+
 ## 1.3.0 (Tabasheer)
 
 Built on 1.2.5. Everything below is new in this release.
