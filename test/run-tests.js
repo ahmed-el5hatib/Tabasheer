@@ -74,7 +74,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('PASS', m); } else { fail++;
   await click('#tText'); { const c = await cv(); await pg.mouse.click(c.x + 400, c.y + 600); } await pg.waitForSelector('#inlineEdit'); await pg.keyboard.type('Plan'); await ev(() => WB.app.finishEdit());
   o = await objs(); ok(o.some(x => x.t === 'text' && x.text === 'Plan'), 'text box placed');
   // template
-  await click('#tMore'); await ev(() => [...document.querySelectorAll('#menu .mi')].find(b => /^Templates/.test(b.textContent)).click()); await sleep(100); await ev(() => document.querySelector('[data-cat="Project planning"]').click()); await ev(() => document.querySelector('[data-template="Kanban"]').click());
+  await click('#tMore'); await ev(() => [...document.querySelectorAll('#menu .mi')].find(b => /^\s*Templates/.test(b.textContent)).click()); await sleep(100); await ev(() => document.querySelector('[data-cat="Project planning"]').click()); await ev(() => document.querySelector('[data-template="Kanban"]').click());
   o = await objs(); ok(o.filter(x => x.t === 'shape').length >= 6, 'Kanban template inserted');
   await ev(() => WB.app.fitView()); await new Promise(r => setTimeout(r, 200)); await ev(() => WB.app.render()); await shot('08-full-board');
   // zoom

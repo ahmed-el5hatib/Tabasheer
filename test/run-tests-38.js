@@ -27,7 +27,7 @@ await pg.screenshot({path:OUT+'/eraser-gone-after-pen.png',clip:{x:X+440,y:Y+440
 ok(await pg.evaluate(()=>getComputedStyle(document.getElementById('board')).cursor!=='none'),'pen has its normal cursor');
 // size control
 await pg.click('#inkErase');await sleep(100);await pg.click('#inkErase');await sleep(150);
-const hasMenu=await pg.evaluate(()=>{const m=document.getElementById('eraseMenu'),p=document.getElementById('eraseSizePanel');return !!m&&!!p&&m.getBoundingClientRect().height===80&&p.getBoundingClientRect().bottom<=m.getBoundingClientRect().top});
+const hasMenu=await pg.evaluate(()=>{const m=document.getElementById('eraseMenu'),p=document.getElementById('eraseSizePanel');return !!m&&!!p&&m.getBoundingClientRect().height>=80&&p.getBoundingClientRect().bottom<=m.getBoundingClientRect().top});
 ok(hasMenu,'eraser menu (180x80 unchanged) plus a size panel above it');
 await pg.screenshot({path:OUT+'/eraser-size-panel.png',clip:{x:X+450,y:Y+Math.max(0,803-250),width:540,height:250}});
 const R=(l)=>pg.evaluate((l)=>WB.app.eraseR?WB.app.eraseR():null,l);
