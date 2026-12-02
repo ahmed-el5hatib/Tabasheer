@@ -1,0 +1,28 @@
+# Changelog
+
+## 1.3.0 (Tabasheer)
+
+Built on 1.2.5. Everything below is new in this release.
+
+**Teaching and diagrams**
+- Device and IT symbol library: 248 original symbols in several categories, with search (English and Arabic), recolour and connector snapping.
+- 23 diagram templates (flowchart, OSI, UML class, ER, org chart, mind map, topologies, 3-tier, swimlanes, SDN planes and more).
+- Text to diagram (Mermaid flowchart and sequence import, auto-layout, board to text); elbow connectors that follow glued sides.
+- Teaching calculators: IP subnet, CPU scheduling Gantt, truth tables, function plots and CSV bar charts.
+- Recolour any selection, align and distribute, colour-blind-safe and greyscale palettes.
+
+**Slides**
+- 16:9 slide frames on the board, slideshow with pan-zoom (fade or cut), step-by-step reveal, slide PNG export (1920 px).
+
+**Paper and export**
+- Paper editor: visual and LaTeX source panes over one model, .tex/.bib/zip, optional TeX engine detection and compile (Linux install guidance included).
+- Export dialog: PNG, JPG, SVG and vector PDF, transparent background, DPI, selection scope; paper-figure mode with exact mm/in sizes.
+
+**Look and language**
+- Tabasheer visual identity, four themes (light, dark, chalkboard, high contrast), Arabic UI with RTL, a large bundled font library (Arabic and Latin, open licences).
+- Presenter mode, recording to .webm, snap to grid, hourly automatic backups.
+
+**Other**
+- Original and open-licensed icons only (see NOTICE-ICONS.md); Microsoft artwork removed.
+- Linux builds (AppImage and deb) from the same source.
+- The owner's test suite follows the redesigned UI; new tests under tests/ (doc round trip, tools, plots, slides).

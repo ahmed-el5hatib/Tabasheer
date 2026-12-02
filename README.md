@@ -7,7 +7,7 @@ An offline whiteboard for teachers, students and researchers, for any language. 
 
 The name Tabasheer is final (set in one place, `src/brand.js`). The installer file name `Whiteboard-Setup-<version>.exe`, the data folder `Whiteboard` and the package id are kept as they are on purpose, so existing installs keep their boards and the updater keeps working.
 
-Current version: **1.2.5** (this branch adds the features below on top of it).
+Current version: **1.3.0** (see CHANGELOG.md).
 
 ## What the improvements branch adds
 
