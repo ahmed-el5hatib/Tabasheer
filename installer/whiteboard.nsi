@@ -41,7 +41,7 @@ VIAddVersionKey "FileVersion" "${VER}"
 VIAddVersionKey "LegalCopyright" "Personal project. Includes Electron (MIT) and PDF.js (Apache-2.0); see THIRD_PARTY_NOTICES.txt"
 Section "Install"
   SetOutPath "$INSTDIR"
-  File /r "${SRC}/*.*"
+  File /r "${SRC}\*.*"
   WriteUninstaller "$INSTDIR\Uninstall Whiteboard.exe"
   CreateDirectory "$SMPROGRAMS\Whiteboard"
   CreateShortCut "$SMPROGRAMS\Whiteboard\Whiteboard.lnk" "$INSTDIR\Whiteboard.exe" "" "$INSTDIR\Whiteboard.exe" 0
