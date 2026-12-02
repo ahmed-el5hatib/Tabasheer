@@ -1,0 +1,15 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node tests/doc-roundtrip.js
+      - run: node tests/cs-tools.js
+      - run: node tests/plot.js
+      - run: node tests/slides.js
+      - run: node test/run-tests-backup.js
+      - run: node test/run-tests-sanitize.js

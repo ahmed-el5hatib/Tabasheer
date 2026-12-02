@@ -1,0 +1,10 @@
+{
+  "repo": "ahmed-el5hatib/Tabasheer",
+  "assetPattern": "^Whiteboard-Setup-.*\\.exe$",
+  "platforms": {
+    "linux": {
+      "assetPattern": "\\.(AppImage|deb)$",
+      "openReleasePage": true
+    }
+  }
+}

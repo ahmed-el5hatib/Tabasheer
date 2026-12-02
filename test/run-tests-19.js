@@ -1,0 +1,21 @@
+// Closed-shape selection (web 2026-11-25): default fill/outline, format bar, 4 corner handles, resize, placeholder; regression tests, not parity
+const puppeteer=require(process.env.PUPPETEER_CORE||'/tmp/pt/node_modules/puppeteer-core'),serve=require('./serve.js'),fs=require('fs');
+let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('PASS '+m)}else{fail++;console.log('FAIL '+m)}};
+(async()=>{const srv=await serve(8600+Math.floor(Math.random()*100));
+const br=await puppeteer.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--user-data-dir='+fs.mkdtempSync('/tmp/ps-')],defaultViewport:{width:1280,height:672}});
+const pg=await br.newPage();await pg.goto('http://127.0.0.1:'+srv.address().port+'/');await pg.waitForSelector('body[data-ready]');await pg.click('#newBoard');await pg.waitForSelector('#board');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));const ev=(f,...a)=>pg.evaluate(f,...a);
+const r=await ev(()=>{const c=document.getElementById('board').getBoundingClientRect();return {x:c.x,y:c.y}});
+await pg.click('#tShape');await sleep(200);await pg.click('[data-shape=rect]');await sleep(100);
+await pg.mouse.move(r.x+250,r.y+150);await pg.mouse.down();await pg.mouse.move(r.x+350,r.y+220,{steps:6});await pg.mouse.move(r.x+450,r.y+290,{steps:6});await pg.mouse.up();await sleep(300);
+const o=()=>ev(()=>{const s=WB.app.board.objs.find(x=>x.t==='shape');return s&&{x:s.x,y:s.y,w:s.w,h:s.h,fill:s.fill,stroke:s.stroke||null}});
+let s=await o();ok(s&&s.fill==='#99c9ef'&&Math.abs(s.w-200)<3&&Math.abs(s.h-140)<3,'drawn rectangle has the web default fill 99c9ef: '+JSON.stringify(s));
+ok(JSON.stringify(await ev(()=>[...document.querySelectorAll('#selbar button')].map(b=>b.id)))===JSON.stringify(['selEdit','selBg','selOutline','selSize','selStyle','selBold','selComment','selMore']),'shape selection shows the format bar: edit, fill, outline, size, style, bold, comment, more');
+await pg.mouse.move(r.x+250,r.y+150);await pg.mouse.down();await pg.mouse.move(r.x+230,r.y+130,{steps:4});await pg.mouse.up();await sleep(200);
+const s0=s;s=await o();ok(Math.abs(s.x-(s0.x-20))<3&&Math.abs(s.w-220)<3&&Math.abs(s.h-160)<3,'dragging the top-left corner handle resizes the shape: '+JSON.stringify(s));
+await pg.click('#selOutline');await sleep(100);await pg.click('.selpop .dot[data-color="#e3182d"]');await sleep(100);
+s=await o();ok(s.stroke==='#e3182d','outline colour button sets the stroke');
+ok(await ev(()=>WB.SHAPE_FILLS.length===13&&WB.SHAPE_STROKES.length===13),'web shape palettes: 13 fills and 13 outline colours');
+await pg.click('#selMore');await sleep(100);const items=await ev(()=>[...document.querySelectorAll('.selpop button')].map(b=>b.textContent));
+ok(['Delete','Copy','Duplicate','Bring to Front','Send to Back','Lock'].every(x=>items.includes(x)),'More menu keeps delete, copy, duplicate, order and lock for shapes: '+items.join('|'));
+console.log(pass+' passed, '+fail+' failed');await br.close();srv.close&&srv.close();process.exit(fail?1:0)})().catch(e=>{console.error(e);process.exit(1)});

@@ -1,0 +1,58 @@
+// Group frame and uniform group resize for Shift-selected closed shapes (web 2026-11-25, one sample); regression tests, not parity
+const puppeteer=require(process.env.PUPPETEER_CORE||'/tmp/pt/node_modules/puppeteer-core'),serve=require('./serve.js'),fs=require('fs');
+let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('PASS '+m)}else{fail++;console.log('FAIL '+m)}};
+(async()=>{const srv=await serve(8800+Math.floor(Math.random()*90));
+const br=await puppeteer.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--user-data-dir='+fs.mkdtempSync('/tmp/ps-')],defaultViewport:{width:1280,height:720}});
+const pg=await br.newPage();pg.on('pageerror',e=>console.log('PAGEERR',e.message));await pg.goto('http://127.0.0.1:'+srv.address().port+'/');await pg.waitForSelector('body[data-ready]');await pg.click('#newBoard');await pg.waitForSelector('#board');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));const ev=(f,...a)=>pg.evaluate(f,...a);
+const r=await ev(()=>{const c=document.getElementById('board').getBoundingClientRect();return {x:c.x,y:c.y}});
+const shape=async(k,x,y)=>{await pg.click('#tShape');await sleep(200);await pg.click('[data-shape='+k+']');await sleep(100);await pg.mouse.click(r.x+x,r.y+y);await sleep(200)};
+await shape('rect',250,300);await shape('ellipse',600,300);
+// connector glued to the ellipse from the right
+await pg.click('#tShape');await sleep(200);await pg.click('[data-shape=arrow]');await sleep(100);
+await pg.mouse.move(r.x+900,r.y+450);await pg.mouse.down();await pg.mouse.move(r.x+800,r.y+350,{steps:6});await pg.mouse.move(r.x+682,r.y+300,{steps:6});await pg.mouse.up();await sleep(300);
+const snap=()=>ev(()=>WB.app.board.objs.filter(x=>x.t==='shape').map(o=>({k:o.kind,x:o.x,y:o.y,w:o.w,h:o.h,a2:o.a2||null})));
+const before=await snap();
+const conn0=before.find(o=>o.k==='arrow');ok(conn0.a2,'connector is glued to the ellipse before the group resize');
+await pg.click('#tSelect');await sleep(100);await pg.mouse.click(r.x+250,r.y+300);await sleep(100);
+await pg.keyboard.down('Shift');await pg.mouse.click(r.x+600,r.y+300);await pg.keyboard.up('Shift');await sleep(200);
+const g=await ev(()=>{const v=WB.app.board.view,s=WB.app.sel;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const o of s){x0=Math.min(x0,o.x);y0=Math.min(y0,o.y);x1=Math.max(x1,o.x+o.w);y1=Math.max(y1,o.y+o.h)}return {n:s.length,x0,y0,x1,y1,z:v.z,hx:x1*v.z+v.x,hy:y1*v.z+v.y}});
+ok(g.n===2,'two shapes selected');
+const dx=60,dy=40;
+await pg.mouse.move(r.x+g.hx,r.y+g.hy);await pg.mouse.down();await pg.mouse.move(r.x+g.hx+dx/2,r.y+g.hy+dy/2,{steps:5});await pg.mouse.move(r.x+g.hx+dx,r.y+g.hy+dy,{steps:5});await pg.mouse.up();await sleep(300);
+const vx=g.x1-g.x0,vy=g.y1-g.y0,wx=g.x1+dx/g.z-g.x0,wy=g.y1+dy/g.z-g.y0,s=(wx*vx+wy*vy)/(vx*vx+vy*vy);
+const after=await snap();const A=before.find(o=>o.k==='rect'),A2=after.find(o=>o.k==='rect'),B=before.find(o=>o.k==='ellipse'),B2=after.find(o=>o.k==='ellipse');
+const near=(a,b)=>Math.abs(a-b)<0.6;
+ok(s>1.01,'scale factor from the diagonal projection is '+s.toFixed(3));
+ok(near(A2.x,g.x0+(A.x-g.x0)*s)&&near(A2.y,g.y0+(A.y-g.y0)*s)&&near(A2.w,A.w*s)&&near(A2.h,A.h*s),'first shape scaled about the opposite corner: '+JSON.stringify(A2));
+ok(near(B2.x,g.x0+(B.x-g.x0)*s)&&near(B2.y,g.y0+(B.y-g.y0)*s)&&near(B2.w,B.w*s)&&near(B2.h,B.h*s),'second shape scaled about the opposite corner: '+JSON.stringify(B2));
+ok(near(A2.w/A2.h,A.w/A.h)&&near(B2.w/B2.h,B.w/B.h),'aspect ratio of each shape kept');
+const c2=await ev(()=>{const c=WB.app.board.objs.find(x=>x.kind==='arrow'),e=WB.app.board.objs.find(x=>x.kind==='ellipse');return {linked:!!c.a2,ex:c.x+c.w,ey:c.y+c.h,mx:e.x+e.w,my:e.y+e.h/2}});
+ok(c2.linked&&near(c2.ex,c2.mx)&&near(c2.ey,c2.my),'glued connector end follows the resized ellipse: '+JSON.stringify(c2));
+await pg.keyboard.down('Control');await pg.keyboard.press('z');await pg.keyboard.up('Control');await sleep(300);
+const u=await snap();ok(JSON.stringify(u)===JSON.stringify(before),'one undo restores both shapes and the connector');
+await pg.keyboard.down('Control');await pg.keyboard.press('y');await pg.keyboard.up('Control');await sleep(300);
+const rd=await snap();ok(JSON.stringify(rd)===JSON.stringify(after),'redo reapplies the group resize');
+await ev(()=>window.dispatchEvent(new Event('beforeunload')));await sleep(300);
+await pg.reload();await pg.waitForSelector('body[data-ready]');await sleep(500);
+await ev(()=>{const el=document.querySelector('.card,.bcard,[data-board]');if(el)el.click()});await sleep(800);
+const rl=await snap().catch(()=>null);ok(rl&&JSON.stringify(rl)===JSON.stringify(after),'group-resized geometry survives save and reload');
+// marquee selection of the two shapes gives the same group frame (web real-drag sample); mixed group with a note and a line scales too
+await ev(()=>{WB.app.sel=[];WB.app.selBar()});
+const nb=await ev(()=>{const A=WB.app,v=A.board.view,n={id:WB.uid(),t:'note',x:-150,y:330,w:160,h:160,color:'#fff7a8',text:''};A.board.objs.push(n);const sh=A.board.objs.filter(o=>o.t==='shape');A.sel=[n,...sh];A.selBar();A.draw&&A.draw();return {n:JSON.stringify(A.board.objs.map(o=>[o.id,o.x,o.y,o.w,o.h]))}});
+const g2=await ev(()=>{const v=WB.app.board.view,s=WB.app.sel;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const o of s){const b=WB.bbox(o);x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.w);y1=Math.max(y1,b.y+b.h)}return {x0,y0,x1,y1,z:v.z,hx:x1*v.z+v.x,hy:y1*v.z+v.y}});
+const pre=await ev(()=>WB.app.board.objs.filter(o=>o.t==='note'||o.t==='shape').map(o=>({t:o.t,k:o.kind,x:o.x,y:o.y,w:o.w,h:o.h})));
+await pg.mouse.move(r.x+g2.hx,r.y+g2.hy);await pg.mouse.down();await pg.mouse.move(r.x+g2.hx+20,r.y+g2.hy+10,{steps:4});await pg.mouse.move(r.x+g2.hx+50,r.y+g2.hy+25,{steps:4});await pg.mouse.up();await sleep(300);
+const post=await ev(()=>WB.app.board.objs.filter(o=>o.t==='note'||o.t==='shape').map(o=>({t:o.t,k:o.kind,x:o.x,y:o.y,w:o.w,h:o.h})));
+const vx2=g2.x1-g2.x0,vy2=g2.y1-g2.y0,s2=((g2.x1+50/g2.z-g2.x0)*vx2+(g2.y1+25/g2.z-g2.y0)*vy2)/(vx2*vx2+vy2*vy2);
+ok(pre.every((p,i)=>near(post[i].x,g2.x0+(p.x-g2.x0)*s2)&&near(post[i].y,g2.y0+(p.y-g2.y0)*s2)&&near(post[i].w,p.w*s2)&&near(post[i].h,p.h*s2)),'a group with a note, shapes and a line scales every object by '+s2.toFixed(3)+' '+JSON.stringify(pre)+JSON.stringify(post)+JSON.stringify(g2));
+// real marquee over two closed shapes: 7-control bar and a working group handle (web real-drag sample)
+await ev(()=>{WB.app.board.objs.length=0;WB.app.sel=[];WB.app.selBar()});
+await shape('rect',250,300);await shape('rect',600,300);await pg.click('#tSelect');await sleep(100);
+await pg.mouse.move(r.x+30,r.y+120);await pg.mouse.down();await pg.mouse.move(r.x+400,r.y+300,{steps:5});await pg.mouse.move(r.x+800,r.y+450,{steps:5});await pg.mouse.up();await sleep(300);
+const mq=await ev(()=>({n:WB.app.sel.length,ids:[...document.querySelectorAll('#selbar .ib,#selbar .fsz')].map(b=>b.id)}));
+ok(mq.n===2&&JSON.stringify(mq.ids)===JSON.stringify(['selBg','selOutline','selSize','selStyle','selComment','selDel','selMore']),'marquee over two closed shapes shows the 7-control bar: '+JSON.stringify(mq));
+const g3=await ev(()=>{const v=WB.app.board.view,s=WB.app.sel;let x1=-1e9,y1=-1e9;for(const o of s){x1=Math.max(x1,o.x+o.w);y1=Math.max(y1,o.y+o.h)}return {hx:x1*v.z+v.x,hy:y1*v.z+v.y,w0:s[0].w}});
+await pg.mouse.move(r.x+g3.hx,r.y+g3.hy);await pg.mouse.down();await pg.mouse.move(r.x+g3.hx+40,r.y+g3.hy+20,{steps:6});await pg.mouse.up();await sleep(300);
+ok(await ev(()=>WB.app.sel[0].w)>g3.w0+1,'dragging the group handle after a marquee selection resizes the shapes');
+console.log(pass+' passed, '+fail+' failed');await br.close();srv.close&&srv.close();process.exit(fail?1:0)})().catch(e=>{console.error(e);process.exit(1)});

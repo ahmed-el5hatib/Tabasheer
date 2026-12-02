@@ -1,0 +1,135 @@
+// One app. src/edition.js keeps a build flag; the shipped build uses 'faithful' (no extra gallery features).
+const EDITION = (() => { try { return /WB_EDITION = '(\w+)'/.exec(require('fs').readFileSync(require('path').join(__dirname, 'src', 'edition.js'), 'utf8'))[1]; } catch (e) { return 'faithful'; } })();
+try { const { app: _a } = require('electron'); const _fs = require('fs'), _p = require('path'); _a.setName('Whiteboard'); if (!_a.commandLine.hasSwitch('user-data-dir')) { /* keep the data folder of the earlier test build if it exists, so boards made there are not lost */ const old = _p.join(_a.getPath('appData'), 'Whiteboard Faithful'); _a.setPath('userData', _fs.existsSync(old) ? old : _p.join(_a.getPath('appData'), 'Whiteboard')); } } catch (e) { }
+const { app, BrowserWindow, ipcMain, Menu, protocol, session, shell } = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+const updater = require('./updater');
+let updateCfg = {}; try { updateCfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'update-config.json'), 'utf8')); } catch (e) { }
+const TEST_API = (!app.isPackaged && process.env.WB_TEST_UPDATE_API) || ''; // test hook, ignored in the installed app
+let pendingUpdate = null, readyInstaller = null, mainWin = null;
+// The update check is the only network use. It runs here in the main process, only when the app asks (manual click, or
+// the automatic check at start which can be switched off), and only toward the repository named in update-config.json.
+// WB_TEST_UPDATE_PLATFORM is a test hook (only with WB_TEST_UPDATE_API, never packaged) that makes the check answer as
+// another platform would, so the Windows flow can be tested on Linux and vice versa.
+const testPlatform = () => (TEST_API && process.env.WB_TEST_UPDATE_PLATFORM) || undefined;
+ipcMain.handle('update:check', async () => { const r = await updater.checkForUpdate(app.getVersion(), updateCfg, TEST_API ? { apiBase: TEST_API, https: require('http'), test: true, platform: testPlatform() } : {}); pendingUpdate = r.status === 'available' ? r : null; return r; });
+// Linux (any platform whose config sets openReleasePage) never downloads or runs an installer: it opens the release
+// page in the system browser. Only the page the check just returned, only https, only github.com.
+ipcMain.handle('update:open-page', async () => {
+  if (!pendingUpdate || !pendingUpdate.openInBrowser || !pendingUpdate.page) throw new Error('No update page to open');
+  let u; try { u = new URL(pendingUpdate.page); } catch (e) { throw new Error('Bad release page URL'); }
+  if (u.protocol !== 'https:' || u.hostname !== 'github.com') throw new Error('Refusing to open a page outside github.com');
+  if (TEST_API) return { opened: false, url: u.toString() };
+  await shell.openExternal(u.toString()); return { opened: true };
+});
+ipcMain.handle('update:download', async () => {
+  if (!pendingUpdate) throw new Error('No update to download');
+  if (pendingUpdate.openInBrowser || !pendingUpdate.asset) throw new Error('On this platform the app opens the release page instead of downloading');
+  const o = TEST_API ? { https: require('http'), test: true } : {};
+  o.onProgress = (g, t) => { try { mainWin && mainWin.webContents.send('update:progress', g, t); } catch (e) { } };
+  const r = await updater.downloadAsset(pendingUpdate.asset, path.join(app.getPath('temp'), 'whiteboard-update'), o);
+  readyInstaller = r.path; return { verified: r.verified, sha256: r.sha256 };
+});
+ipcMain.handle('update:install', async () => {
+  if (!readyInstaller || !fs.existsSync(readyInstaller) || path.dirname(readyInstaller) !== path.join(app.getPath('temp'), 'whiteboard-update')) throw new Error('Nothing downloaded');
+  if (TEST_API) { return { launched: false, path: readyInstaller }; }
+  const { spawn } = require('child_process');
+  // no shell, no arguments: only the file this app downloaded and verified. The app closes only if Windows really started it.
+  const child = spawn(readyInstaller, [], { detached: true, stdio: 'ignore' });
+  await new Promise((res, rej) => { child.once('error', rej); child.once('spawn', res); });
+  child.unref(); setTimeout(() => app.quit(), 600); return { launched: true };
+});
+let exportPdfUrl = null;
+/* Vector PDF: the renderer sends the board as SVG; a hidden window prints it, so text stays text (fonts embedded) and shapes stay paths. */
+ipcMain.handle('export:pdf', async (_e, svg, w, h) => {
+  const fs = require('fs'), os = require('os'), { pathToFileURL } = require('url');
+  if (typeof svg !== 'string' || svg.length > 200e6 || !(w > 0 && h > 0 && w < 20000 && h < 20000)) throw new Error('bad export');
+  const file = path.join(os.tmpdir(), 'wb-export-' + Date.now() + '.html');
+  fs.writeFileSync(file, '<!doctype html><meta charset="utf-8"><style>@page{margin:0}html,body{margin:0;background:transparent}svg{display:block}</style>' + svg);
+  exportPdfUrl = pathToFileURL(file).href; const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
+  try { await win.loadURL(exportPdfUrl); return await win.webContents.printToPDF({ pageSize: { width: w / 96, height: h / 96 }, printBackground: true, margins: { marginType: 'none' } }); }
+  finally { win.destroy(); exportPdfUrl = null; try { fs.unlinkSync(file); } catch (e) { } }
+});
+const texengine = require('./texengine');
+ipcMain.handle('tex:detect', (_e, custom) => texengine.detect(app.getPath('userData'), typeof custom === 'string' ? custom : ''));
+ipcMain.handle('tex:compile', (_e, opts) => texengine.compile(app.getPath('userData'), opts || {}));
+ipcMain.handle('tex:open', async (_e, url) => { const { shell } = require('electron'); if (!texengine.ALLOWED_URLS.has(url)) throw new Error('not an official download link'); await shell.openExternal(url); return true; });
+ipcMain.handle('tex:locate', async () => { const { dialog } = require('electron'); const r = await dialog.showOpenDialog({ title: 'Locate the TeX engine (tectonic, xelatex, ...)', properties: ['openFile'] }); return r.canceled ? '' : r.filePaths[0]; });
+ipcMain.handle('update:info', () => ({ version: app.getVersion(), repo: updateCfg.repo || '', platform: process.platform }));
+
+const storeFile = () => path.join(app.getPath('userData'), 'boards.json');
+
+ipcMain.handle('store:load', () => {
+  let txt;
+  try { txt = fs.readFileSync(storeFile(), 'utf8'); } catch (e) { return null; }
+  try { JSON.parse(txt); return txt; } catch (e) {
+    // corrupt file: keep it for recovery, try the last good backup
+    try { fs.copyFileSync(storeFile(), storeFile() + '.corrupt-' + Date.now()); } catch (e2) { }
+    try { const bak = fs.readFileSync(storeFile() + '.bak', 'utf8'); JSON.parse(bak); return bak; } catch (e3) { return null; }
+  }
+});
+ipcMain.handle('store:save', (_e, text) => {
+  if (typeof text !== 'string' || text.length > 500 * 1024 * 1024) throw new Error('Refusing to save: invalid or oversized data');
+  const f = storeFile();
+  const tmp = f + '.tmp';
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(tmp, text);
+  try { if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak'); } catch (e) { }
+  try { require('./backup').rollingBackup(f, Date.now()); } catch (e) { }
+  fs.renameSync(tmp, f);
+  return true;
+});
+
+const SRC = path.join(__dirname, 'src');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.bcmap': 'application/octet-stream', '.pfb': 'application/octet-stream', '.ttf': 'font/ttf', '.icc': 'application/octet-stream' };
+// Offline by design: stop Chromium's own background network use (spell-check dictionary download, component updates,
+// pings, connectivity probes) and make every host name fail to resolve, so nothing can leave this computer.
+for (const sw of ['disable-background-networking', 'disable-component-update', 'disable-domain-reliability', 'no-pings', 'disable-sync', 'disable-breakpad', 'no-default-browser-check']) app.commandLine.appendSwitch(sw);
+app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND');
+app.commandLine.appendSwitch('disable-features', 'NetworkTimeServiceQuerying,OptimizationHints,Translate,MediaRouter,CertificateTransparencyComponentUpdater,AutofillServerCommunication,SpellcheckService');
+let blockedRequests = 0;
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+
+// Serves only files under ./src through app://local/..., nothing else on disk, no network.
+function appProtocol(request) {
+  try {
+    const u = new URL(request.url);
+    if (u.hostname !== 'local') return new Response('forbidden', { status: 403 });
+    let rel = decodeURIComponent(u.pathname); if (rel === '/' || rel === '') rel = '/index.html';
+    const full = path.resolve(SRC, '.' + rel);
+    if (full !== SRC && !full.startsWith(SRC + path.sep)) return new Response('forbidden', { status: 403 });
+    const data = fs.readFileSync(full);
+    return new Response(data, { headers: { 'Content-Type': MIME[path.extname(full).toLowerCase()] || 'application/octet-stream' } });
+  } catch (e) { return new Response('not found', { status: 404 }); }
+}
+app.appProtocolForTest = appProtocol;
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1280, height: 800, minWidth: 720, minHeight: 480,
+    title: 'Tabasheer', backgroundColor: '#e5e5e5', icon: path.join(__dirname, 'src', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false }
+  });
+  win.on('page-title-updated', (e) => e.preventDefault()); /* keep the per-edition window title, not the HTML title */
+  Menu.setApplicationMenu(null);
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://local/')) e.preventDefault(); });
+  mainWin = win;
+  win.loadURL('app://local/index.html');
+}
+app.whenReady().then(() => {
+  protocol.handle('app', appProtocol);
+  session.defaultSession.setSpellCheckerEnabled(false); session.defaultSession.setSpellCheckerLanguages([]); session.defaultSession.setSpellCheckerDictionaryDownloadURL('app://local/no-dictionaries/');
+  session.defaultSession.webRequest.onBeforeRequest((d, cb) => { const ok = /^(app|data|blob|devtools|chrome-extension):/i.test(d.url) || (exportPdfUrl && d.url === exportPdfUrl); if (!ok) { blockedRequests++; console.error('[offline] blocked request: ' + d.url); } cb({ cancel: !ok }); });
+  // Only the microphone, only for the app's own page, only so the board can be recorded with sound. Everything else stays denied.
+  const micOnly = (perm, details) => perm === 'media' && details && Array.isArray(details.mediaTypes) && details.mediaTypes.length > 0 && details.mediaTypes.every((t) => t === 'audio') && /^app:\/\/local\//.test(details.requestingUrl || details.securityOrigin || '');
+  session.defaultSession.setPermissionRequestHandler((_wc, perm, cb, details) => cb(micOnly(perm, details)));
+  session.defaultSession.setPermissionCheckHandler((_wc, perm, _origin, details) => micOnly(perm, details));
+  // Exports use the normal Save As dialog. Only the automated test sets WB_TEST_DOWNLOAD_DIR to skip the dialog and save there.
+  if (process.env.WB_TEST_DOWNLOAD_DIR) session.defaultSession.on('will-download', (_e, item) => item.setSavePath(path.join(process.env.WB_TEST_DOWNLOAD_DIR, path.basename(item.getFilename()))));
+  createWindow();
+});
+app.on('window-all-closed', () => app.quit());
+

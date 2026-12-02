@@ -1,0 +1,32 @@
+/* Tabasheer themes: real palettes via CSS variables (no inverted filters). html[data-theme]: light (default), dark, chalkboard, contrast.
+   The board canvas of dark and chalkboard is shown inverted so black ink reads as chalk; exports (PNG, PDF) always use the real board colours. */
+:root {
+  --bg: #ebe7dd; --surface: #fcfbf7; --surface-2: #f3f0e8; --surface-3: #e6e2d6; --line: #d9d4c5; --line-soft: #e8e4d8;
+  --text: #1f2a30; --text-2: #5c676c; --accent: #1b8a77; --accent-2: #146d5e; --accent-ink: #ffffff; --accent-soft: #d7efe9;
+  --chalk: #f2c14e; --hover: rgba(31,42,48,.07); --press: rgba(31,42,48,.13); --shadow: 0 1px 2px rgba(31,42,48,.12), 0 6px 18px rgba(31,42,48,.12);
+  --shadow-pop: 0 2px 4px rgba(31,42,48,.14), 0 14px 36px rgba(31,42,48,.22); --shell: #1d252c; --shell-text: #f4f1ea; --stage: #ffffff;
+  --radius: 12px; --radius-s: 8px; --ease: cubic-bezier(.2,.8,.2,1); --icon-filter: none;
+}
+html[data-theme="dark"] {
+  --bg: #12171b; --surface: #1c242b; --surface-2: #232d35; --surface-3: #2c3841; --line: #34424c; --line-soft: #29343c;
+  --text: #e9e5da; --text-2: #9aa7ad; --accent: #4fd1b5; --accent-2: #7fe3cc; --accent-ink: #0c2a24; --accent-soft: #1f4a43;
+  --chalk: #f2c14e; --hover: rgba(233,229,218,.08); --press: rgba(233,229,218,.15); --shadow: 0 1px 2px rgba(0,0,0,.5), 0 6px 18px rgba(0,0,0,.4);
+  --shadow-pop: 0 2px 4px rgba(0,0,0,.5), 0 14px 36px rgba(0,0,0,.6); --shell: #0d1114; --shell-text: #e9e5da; --stage: #000; --icon-filter: invert(.9) hue-rotate(180deg);
+}
+html[data-theme="chalkboard"] {
+  --bg: #17281f; --surface: #21382c; --surface-2: #29443a; --surface-3: #335444; --line: #3f6552; --line-soft: #345645;
+  --text: #f1eee0; --text-2: #aac2b3; --accent: #f2c14e; --accent-2: #ffd978; --accent-ink: #2a2105; --accent-soft: #4b5a2f;
+  --chalk: #f2c14e; --hover: rgba(241,238,224,.1); --press: rgba(241,238,224,.18); --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 18px rgba(0,0,0,.3);
+  --shadow-pop: 0 2px 4px rgba(0,0,0,.4), 0 14px 36px rgba(0,0,0,.5); --shell: #101d16; --shell-text: #f1eee0; --stage: #2f5d46; --icon-filter: invert(.92) hue-rotate(180deg);
+}
+html[data-theme="contrast"] {
+  --bg: #ffffff; --surface: #ffffff; --surface-2: #f2f2f2; --surface-3: #e0e0e0; --line: #000; --line-soft: #000;
+  --text: #000; --text-2: #222; --accent: #0033cc; --accent-2: #001f7a; --accent-ink: #fff; --accent-soft: #dbe4ff;
+  --hover: rgba(0,0,0,.1); --press: rgba(0,0,0,.2); --shadow: none; --shadow-pop: none; --shell: #000; --shell-text: #fff; --stage: #fff;
+}
+html[data-theme="dark"], html[data-theme="chalkboard"] { color-scheme: dark; background: var(--bg); }
+html[data-theme="dark"] canvas#board, html[data-theme="chalkboard"] canvas#board { filter: invert(1) hue-rotate(180deg); }
+html[data-theme="chalkboard"] .stage::after { content: ""; position: absolute; inset: 0; background: #2f5d46; mix-blend-mode: screen; pointer-events: none; z-index: 1; }
+html[data-theme="dark"] .card .thumb, html[data-theme="chalkboard"] .card .thumb { filter: invert(1) hue-rotate(180deg); }
+html[data-theme="contrast"] .topbar, html[data-theme="contrast"] .floatbar, html[data-theme="contrast"] .menu, html[data-theme="contrast"] .flyout, html[data-theme="contrast"] .inkbar, html[data-theme="contrast"] .modal, html[data-theme="contrast"] .popover, html[data-theme="contrast"] .selbar, html[data-theme="contrast"] .inkpop, html[data-theme="contrast"] .card { border: 2px solid #000 !important; }
+html[data-theme="contrast"] button:focus-visible, html[data-theme="contrast"] input:focus-visible { outline: 3px solid #000 !important; outline-offset: 2px; }

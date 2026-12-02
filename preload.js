@@ -1,0 +1,17 @@
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('nativeStore', {
+  load: () => ipcRenderer.invoke('store:load'),
+  save: (text) => ipcRenderer.invoke('store:save', text),
+  exportPdf: (svg, w, h) => ipcRenderer.invoke('export:pdf', svg, w, h),
+  texDetect: (custom) => ipcRenderer.invoke('tex:detect', custom || ''),
+  texCompile: (o) => ipcRenderer.invoke('tex:compile', o),
+  texOpen: (url) => ipcRenderer.invoke('tex:open', url),
+  texLocate: () => ipcRenderer.invoke('tex:locate'),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  downloadUpdate: () => ipcRenderer.invoke('update:download'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  openUpdatePage: () => ipcRenderer.invoke('update:open-page'),
+  updateInfo: () => ipcRenderer.invoke('update:info'),
+  onUpdateProgress: (fn) => ipcRenderer.on('update:progress', (_e, g, t) => fn(g, t))
+});
+

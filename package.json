@@ -1,0 +1,80 @@
+{
+  "name": "whiteboard-offline",
+  "productName": "Whiteboard",
+  "version": "1.2.5",
+  "description": "Tabasheer: offline teaching and diagram whiteboard, modeled on the layout and interaction of Microsoft Whiteboard (not affiliated)",
+  "author": {
+    "name": "AbdulRahman-Whale",
+    "email": "AbdulRahman-Whale@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/ahmed-el5hatib/Tabasheer",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/run-tests.js && node test/run-tests-2.js && node test/run-tests-3.js && node test/run-tests-4.js && node test/run-tests-5.js && node test/run-tests-6.js && node test/run-tests-7.js && node test/run-tests-8.js && node test/run-tests-9.js && node test/run-tests-11.js && node test/run-tests-12.js && node test/run-tests-14.js && node test/run-tests-15.js && node test/run-tests-16.js && node test/run-tests-17.js && node test/run-tests-19.js && node test/run-tests-20.js && node test/run-tests-21.js && node test/run-tests-22.js && node test/run-tests-23.js && node test/run-tests-24.js && node test/run-tests-25.js && node test/run-tests-26.js && node test/run-tests-27.js && node test/run-tests-28.js && node test/run-tests-29.js && node test/run-tests-30.js && node test/run-tests-31.js && node test/run-tests-32.js && node test/run-tests-33.js && node test/run-tests-34.js && node test/run-tests-35.js && node test/run-tests-36.js && node test/run-tests-37.js && node test/run-tests-38.js && node test/run-tests-39.js && node test/run-tests-40.js && node test/run-tests-41.js && node test/run-tests-42.js && node test/run-tests-43.js",
+    "dist": "node scripts/build-installer.js",
+    "postinstall": "node scripts/copy-vendor.js",
+    "pack": "electron-builder --win dir --x64",
+    "test:new": "node tests/doc-roundtrip.js && node tests/cs-tools.js && node tests/plot.js && node tests/slides.js && node test/run-tests-backup.js && node test/run-tests-sanitize.js",
+    "dist:linux": "electron-builder --linux AppImage deb --x64",
+    "release:collect": "node scripts/collect-release.js"
+  },
+  "build": {
+    "appId": "local.whiteboard.offline",
+    "productName": "Whiteboard",
+    "files": [
+      "main.js",
+      "preload.js",
+      "backup.js",
+      "src/**/*",
+      "build/icon.ico",
+      "THIRD_PARTY_NOTICES.txt",
+      "updater.js",
+      "texengine.js",
+      "update-config.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false,
+      "icon": "build/icon.ico"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Graphics",
+      "executableName": "whiteboard",
+      "maintainer": "AbdulRahman"
+    },
+    "compression": "normal",
+    "electronLanguages": [
+      "en-US"
+    ],
+    "afterPack": "scripts/after-pack.js"
+  },
+  "devDependencies": {
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0",
+    "puppeteer-core": "23.11.1",
+    "resedit": "2.0.3",
+    "pdfjs-dist": "6.5.438"
+  }
+}
