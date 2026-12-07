@@ -73,7 +73,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   await sleep(100);
   { const b = await ev(() => { const o = WB.app.board.objs[0], v = WB.app.board.view, r = document.getElementById('board').getBoundingClientRect(); return { x: r.x + (o.x + 60) * v.z + v.x, y: r.y + (o.y + 60) * v.z + v.y }; });
     await pg.mouse.click(b.x, b.y, { button: 'right' }); await sleep(100);
-    const items = await texts('#menu .mi'); ok(JSON.stringify(items) === JSON.stringify(['Edit text', 'Copy', 'Duplicate', 'Bring to front', 'Send to back', 'Lock', 'Alt text…', 'Delete']), 'object context menu items ' + JSON.stringify(items));
+    const items = await texts('#menu .mi'); ok(JSON.stringify(items) === JSON.stringify(['Edit text', 'Copy', 'Duplicate', 'Group', 'Ungroup', 'Bring to front', 'Send to back', 'Lock', 'Alt text…', 'Delete']), 'object context menu items ' + JSON.stringify(items));
     await ev(() => [...document.querySelectorAll('#menu .mi')].find(x => x.textContent.includes('Lock')).click()); ok(await ev(() => WB.app.board.objs[0].locked === true), 'context menu Lock locks the object');
     await pg.mouse.click(b.x, b.y, { button: 'right' }); await sleep(100); ok(await ev(() => [...document.querySelectorAll('#menu .mi')].find(x => x.textContent === 'Delete').classList.contains('dis')), 'locked object cannot be deleted from the menu');
     await ev(() => [...document.querySelectorAll('#menu .mi')].find(x => x.textContent === 'Unlock').click()); await pg.mouse.click(b.x, b.y, { button: 'right' }); await sleep(100); await ev(() => [...document.querySelectorAll('#menu .mi')].find(x => x.textContent === 'Delete').click()); ok(await ev(() => WB.app.board.objs.length === 0), 'context menu Delete removes it'); }

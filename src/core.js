@@ -41,7 +41,36 @@ WB.store = {
   }
 };
 
-WB.newBoard = (name) => ({ id: WB.uid(), name: name || 'Untitled whiteboard', created: Date.now(), edited: Date.now(), objs: [], bg: 'none', bgColor: '#ffffff', view: { x: 220, y: 90, z: 1 }, thumb: '' });
+WB.newBoard = (name) => ({ id: WB.uid(), name: name || 'Untitled whiteboard', created: Date.now(), edited: Date.now(), objs: [], layers: [], activeLayer: '', bg: 'none', bgColor: '#ffffff', view: { x: 220, y: 90, z: 1 }, thumb: '' });
+
+/* ---------- layers and groups ---------- */
+/* Layers stack bottom to top in board.layers; every object names its layer in o.layer. A board saved before layers existed
+   gets one layer holding everything, so old files open unchanged. A group is only a shared o.g id on its objects. */
+WB.ensureLayers = function (b) {
+  if (!b) return b;
+  if (!Array.isArray(b.layers)) b.layers = [];
+  b.layers = b.layers.filter(l => l && typeof l === 'object' && typeof l.id === 'string' && l.id).slice(0, 100).map((l, i) => ({
+    id: l.id, name: typeof l.name === 'string' && l.name ? l.name.slice(0, 100) : 'Layer ' + (i + 1), visible: l.visible !== false, locked: !!l.locked
+  }));
+  if (!b.layers.length) b.layers = [{ id: WB.uid(), name: 'Layer 1', visible: true, locked: false }];
+  const ids = new Set(b.layers.map(l => l.id));
+  for (const o of b.objs || []) if (!ids.has(o.layer)) o.layer = b.layers[0].id;
+  if (!ids.has(b.activeLayer)) b.activeLayer = b.layers[b.layers.length - 1].id;
+  return b;
+};
+WB.layerOf = (b, o) => (b.layers.find(l => l.id === o.layer) || b.layers[0] || { visible: true, locked: false });
+WB.layerHidden = (b, o) => WB.layerOf(b, o).visible === false;
+WB.layerLocked = (b, o) => !!WB.layerOf(b, o).locked;
+/* draw order: layers bottom to top, objects in their own order inside each layer; hidden layers are left out.
+   An object whose layer id is unknown (pasted from another board) is drawn in the bottom layer instead of vanishing. */
+WB.layerOrder = function (b) {
+  if (!Array.isArray(b.layers) || !b.layers.length) return b.objs;
+  const ids = new Set(b.layers.map(l => l.id)), base = b.layers[0].id, out = [];
+  for (const l of b.layers) { if (l.visible === false) continue; for (const o of b.objs) if ((ids.has(o.layer) ? o.layer : base) === l.id) out.push(o); }
+  return out;
+};
+WB.visibleObjs = (b) => (Array.isArray(b.layers) && b.layers.length ? WB.layerOrder(b) : b.objs);
+WB.expandGroups = function (b, list) { const out = list.slice(); for (const o of list) if (o.g) for (const m of b.objs) if (m.g === o.g && !out.includes(m)) out.push(m); return out; };
 
 /* ---------- board file validation ---------- */
 /* A board opened from a .whiteboard.json file is untrusted input. This keeps only known object types, finite numbers, and
@@ -60,12 +89,16 @@ WB.sanitizeBoard = (b) => {
     else { for (const k of ['x', 'y']) c[k] = num(o[k], 0); if ('w' in o) c.w = Math.max(0, Math.min(1e6, num(o.w, 0))); if ('h' in o) c.h = Math.max(0, Math.min(1e6, num(o.h, 0))); }
     if (o.t === 'image') { if (typeof o.src !== 'string' || !/^data:image\/(png|jpeg|gif|webp|bmp|svg\+xml);/i.test(o.src)) continue; }
     for (const k of ['text', 'name', 'alt']) if (k in o) c[k] = str(o[k], 100000);
+    for (const k of ['g', 'layer']) { if (typeof o[k] === 'string' && o[k]) c[k] = o[k].slice(0, 64); else delete c[k]; }
     if ('color' in o) c.color = str(o.color, 64);
     c.id = typeof o.id === 'string' && o.id.length <= 64 ? o.id : WB.uid();
     objs.push(c);
   }
   const v = b.view && typeof b.view === 'object' ? b.view : {};
-  return Object.assign({}, b, { objs, name: str(b.name, 200) || 'Imported whiteboard', view: { x: num(v.x, 220), y: num(v.y, 90), z: Math.max(0.01, Math.min(5, num(v.z, 1))) } });
+  const out = Object.assign({}, b, { objs, name: str(b.name, 200) || 'Imported whiteboard', view: { x: num(v.x, 220), y: num(v.y, 90), z: Math.max(0.01, Math.min(5, num(v.z, 1))) } });
+  out.layers = Array.isArray(b.layers) ? b.layers.slice(0, 100) : [];
+  out.activeLayer = typeof b.activeLayer === 'string' ? b.activeLayer.slice(0, 64) : '';
+  return WB.ensureLayers(out);
 };
 
 /* ---------- geometry ---------- */
@@ -366,7 +399,7 @@ WB.famOf = (ff, dflt) => typeof ff === 'string' && ff.startsWith('f:') && WB.FON
 
 /* offscreen render of a whole board (export + thumbnails) */
 WB.renderBoard = (board, maxW, maxH, pad, maxS) => { /* the Dune Rise font is loaded at startup, see app.js */
-  const objs = board.objs; let b = null;
+  const objs = WB.visibleObjs(board); let b = null;
   for (const o of objs) { const q = WB.bbox(o); if (!b) b = { x: q.x, y: q.y, x2: q.x + q.w, y2: q.y + q.h }; else { b.x = Math.min(b.x, q.x); b.y = Math.min(b.y, q.y); b.x2 = Math.max(b.x2, q.x + q.w); b.y2 = Math.max(b.y2, q.y + q.h); } }
   if (!b) b = { x: 0, y: 0, x2: 400, y2: 260 };
   pad = pad || 0; const w = b.x2 - b.x + 2 * pad, h = b.y2 - b.y + 2 * pad;

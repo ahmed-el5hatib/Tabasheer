@@ -59,11 +59,13 @@ Original code and artwork unless listed in `NOTICE-ICONS.md` (fonts SIL OFL, Mat
 - Alt text on images and lines
 - Reactions (8 emoji) and comments that stay on the board
 - Bring to front, send to back, lock
+- Layers: More > Layers adds, renames, reorders, hides and locks layers. New objects go on the active layer, "Move selection" sends the selection to it, hidden layers stay out of the drawing and of every export, and a locked layer cannot be picked
 
 **Selection and editing**
 - Click, marquee, and lasso selection
 - Shift-click to add to or remove from a selection
 - Group selection with a frame and corner handles; a corner drag scales everything in the group together
+- Groups: Ctrl+G groups the selection and Ctrl+Shift+G ungroups it; clicking any member selects the whole group
 - Alignment guides: while you move or resize an object, edges and centres snap to other objects with blue dotted guides; hold Alt to move without snapping
 - Equal-spacing arrows when a gap matches another gap
 - Undo and redo (Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z)
