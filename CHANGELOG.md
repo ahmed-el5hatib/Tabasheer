@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New: layers. More > Layers opens a panel that adds, renames, reorders, hides and locks layers. New objects go on the active layer, "Move selection" sends the selection to it, hidden layers are left out of the drawing and of every export, and a locked layer cannot be picked. Boards saved before layers existed open with one layer holding everything.
+- New: groups. Select two or more objects and press Ctrl+G to group them, Ctrl+Shift+G to ungroup; clicking any member selects the whole group. Also in the object right-click menu and in More.
+
 ## 1.3.2
 
 - New: command palette. Press Ctrl+K (or More > Search commands on a phone) and type to run any toolbar or More-menu command.

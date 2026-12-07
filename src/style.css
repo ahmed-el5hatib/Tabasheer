@@ -399,3 +399,20 @@ html.presenter canvas#board.draw { cursor: crosshair; }
 html[dir="rtl"] body { font-family: "Noto Sans Arabic UI", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
 html:lang(ar) textarea.inline, html:lang(ar) input, html:lang(ar) textarea { font-family: "Noto Sans Arabic UI", inherit; }
 html[dir="rtl"] canvas { direction: ltr; }
+
+/* layers panel (More > Layers) */
+.layerspanel { position: fixed; top: 64px; right: 14px; z-index: 70; width: 264px; max-width: calc(100vw - 28px); background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); font-size: 13px; overflow: hidden; }
+.layerspanel .lphead { display: flex; align-items: center; justify-content: space-between; padding: 8px 6px 8px 12px; font-weight: 600; border-bottom: 1px solid var(--line-soft); }
+.layerspanel .lpx, .layerspanel .lpb { border: 0; background: none; color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; cursor: pointer; padding: 0; }
+.layerspanel .lpb:hover, .layerspanel .lpx:hover { background: var(--surface-2); color: var(--text); }
+.layerspanel .lpb.on { color: var(--accent); }
+.layerspanel .lplist { max-height: 46vh; overflow: auto; padding: 4px; }
+.layerspanel .lprow { display: flex; align-items: center; gap: 2px; padding: 2px 4px; border-radius: 7px; cursor: pointer; }
+.layerspanel .lprow:hover { background: var(--surface-2); }
+.layerspanel .lprow.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.layerspanel .lprow.hid .lpname { opacity: .5; text-decoration: line-through; }
+.layerspanel .lpname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+.layerspanel .lpcount { color: var(--text-2); font-size: 11px; min-width: 16px; text-align: right; }
+.layerspanel .lpfoot { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line-soft); }
+.layerspanel .lpfoot .btn { flex: 1; min-width: 0; height: 30px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layerspanel .lpfoot .btn:disabled { opacity: .45; cursor: default; }
