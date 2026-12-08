@@ -161,7 +161,14 @@
   /* themes: light | dark | contrast | chalkboard. Stored in settings.theme, applied as html[data-theme] (see themes.css). */
   const THEMES = [['light', 'Light theme'], ['dark', 'Dark theme'], ['contrast', 'High contrast theme'], ['chalkboard', 'Chalkboard theme']];
   const applyTheme = (t) => { if (t && t !== 'light') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
-  const themeItems = () => THEMES.map(([id, label]) => ({ text: ((S.data.settings.theme || 'light') === id ? '\u2713 ' : '\u2003') + label, icon: IC.format, fn: () => { S.data.settings.theme = id; applyTheme(id); S.saveNow(); } }));
+  /* one drawing per theme, so the four rows read at a glance instead of sharing the generic format icon */
+  const THEME_IC = {
+    light: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/>', 18, 18),
+    dark: svg('<path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/>', 18, 18),
+    contrast: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor" stroke="none"/>', 18, 18),
+    chalkboard: svg('<rect x="3" y="4.5" width="18" height="11.5" rx="1.5"/><path d="M7 8.5l3 3M10 8.5l-3 3"/><path d="M8 20h8M12 16v4"/>', 18, 18)
+  };
+  const themeItems = () => THEMES.map(([id, label]) => ({ text: ((S.data.settings.theme || 'light') === id ? '\u2713 ' : '\u2003') + label, icon: THEME_IC[id] || IC.format, fn: () => { S.data.settings.theme = id; applyTheme(id); S.saveNow(); } }));
   const toggleItem = (text, icon, on, fn) => ({ text, icon, toggle: on, fn, keep: true });
   function enhanceItem() { return toggleItem('Enhance inked shapes', IC.shapesS, S.enhance, () => { S.enhance = !S.enhance; touch(); S.saveNow(); }); }
   function shell() {
@@ -606,10 +613,16 @@
   function moreGrid(anchor) {
     closeMenu(); S.flyout = null; stage.querySelectorAll('.flyout').forEach(x => x.remove());
     const W = window.WEB_MORE, m = h('div', { class: 'menu moregrid', id: 'menu' });
-    const it = (key, text, fn, dis) => m.append(h('button', { class: 'mi' + (dis ? ' dis' : ''), title: dis ? text + ' (needs an online connection, not available offline)' : text, 'aria-disabled': dis ? 'true' : null, onclick: (ev) => { ev.stopPropagation(); if (dis) return; closeMenu(); fn(); } }, h('span', { class: 'ico', html: W[key] }), h('span', { class: 'lab' }, text)));
-    it('Add template', 'Layers', () => { closeMenu(); layersPanel(); });
-    it('Add template', 'Group selection (Ctrl+G)', () => groupSel());
-    it('Add template', 'Ungroup selection (Ctrl+Shift+G)', () => ungroupSel());
+    const it = (key, text, fn, dis, icon) => m.append(h('button', { class: 'mi' + (dis ? ' dis' : ''), title: dis ? text + ' (needs an online connection, not available offline)' : text, 'aria-disabled': dis ? 'true' : null, onclick: (ev) => { ev.stopPropagation(); if (dis) return; closeMenu(); fn(); } }, h('span', { class: 'ico', html: icon || W[key] }), h('span', { class: 'lab' }, text)));
+    /* these three carry their own icons: the shared More icon set has nothing for layers or groups */
+    const MO_IC = {
+      layers: svg('<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/>', 20, 20),
+      group: svg('<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><rect x="7" y="7" width="5" height="5" rx="1"/><rect x="12.5" y="12" width="5" height="5" rx="1"/>', 20, 20),
+      ungroup: svg('<path d="M3 8V5a2 2 0 012-2h3"/><path d="M16 3h3a2 2 0 012 2v3"/><path d="M21 16v3a2 2 0 01-2 2h-3"/><path d="M8 21H5a2 2 0 01-2-2v-3"/><rect x="9" y="9" width="6" height="6" rx="1"/>', 20, 20)
+    };
+    it('Add template', 'Layers', () => { closeMenu(); layersPanel(); }, false, MO_IC.layers);
+    it('Add template', 'Group selection (Ctrl+G)', () => groupSel(), false, MO_IC.group);
+    it('Add template', 'Ungroup selection (Ctrl+Shift+G)', () => ungroupSel(), false, MO_IC.ungroup);
     it('Add template', 'Templates', () => templatesModal());
     it('Add image', 'Images', () => $('#fileImage').click());
     it('Add template', 'Devices and IT symbols', () => devicesDialog());

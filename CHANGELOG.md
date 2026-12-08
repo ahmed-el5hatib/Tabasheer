@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fix: the More menu. Long labels no longer spill over the row below (three lines, then an ellipsis), the grid scrolls inside the window instead of running off the bottom, and Layers, Group and Ungroup have their own icons.
+- Fix: each theme row in Settings has its own icon (sun, moon, half circle, chalkboard) instead of four copies of the same one.
+
 ## 1.3.3
 
 - New: layers. More > Layers opens a panel that adds, renames, reorders, hides and locks layers. New objects go on the active layer, "Move selection" sends the selection to it, hidden layers are left out of the drawing and of every export, and a locked layer cannot be picked. Boards saved before layers existed open with one layer holding everything.
