@@ -21,5 +21,5 @@ if (Number(m[1]) < 3 || (Number(m[1]) === 3 && Number(m[2]) < 13)) { console.err
 fs.rmSync(path.join(root, 'dist'), { recursive: true, force: true });
 run(process.execPath, [path.join(root, 'node_modules', 'electron-builder', 'cli.js'), '--win', 'dir', '--x64']);
 const out = path.join(root, 'dist', 'Whiteboard-Setup-' + ver + '.exe');
-run(mk, ['-V2', '-DSRC=' + path.join(root, 'dist', 'win-unpacked'), '-DOUT=' + out, '-DICON=' + path.join(root, 'installer', 'icon.ico'), path.join(root, 'installer', 'whiteboard.nsi')]);
+run(mk, ['-V2', '-DSRC=' + path.join(root, 'dist', 'win-unpacked'), '-DVER=' + ver, '-DOUT=' + out, '-DICON=' + path.join(root, 'installer', 'icon.ico'), path.join(root, 'installer', 'whiteboard.nsi')]);
 console.log('\nDone: ' + out);

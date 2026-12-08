@@ -1,13 +1,15 @@
 ; NSIS script for the Whiteboard installer (per-user, no admin rights). Built with makensis on Linux; not run on Windows by the author.
 Unicode true
 !define APP "Whiteboard"
-!define VER "1.3.2"
+!ifndef VER
+  !define VER "1.3.3"
+!endif
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\LocalWhiteboardOffline"
 !ifndef SRC
   !define SRC "win-unpacked"
 !endif
 !ifndef OUT
-  !define OUT "Whiteboard-Setup-1.3.2.exe"
+  !define OUT "Whiteboard-Setup-${VER}.exe"
 !endif
 !ifndef ICON
   !define ICON "icon.ico"
@@ -34,7 +36,7 @@ BrandingText "Whiteboard ${VER}"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-VIProductVersion "1.3.2.0"
+VIProductVersion "${VER}.0"
 VIAddVersionKey "ProductName" "Whiteboard"
 VIAddVersionKey "FileDescription" "Whiteboard installer"
 VIAddVersionKey "FileVersion" "${VER}"
