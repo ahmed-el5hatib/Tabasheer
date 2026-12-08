@@ -211,6 +211,9 @@
     root.replaceChildren(shell());
     const g = h('div', { class: 'gallery' });
     const inner = h('div', { class: 'inner' });
+    /* a plain heading and a board count, so the gallery reads as a page instead of a loose row of tiles */
+    const nBoards = S.data.order.filter(id => S.data.boards[id]).length;
+    inner.append(h('div', { class: 'ghead' }, h('h1', null, 'Your whiteboards'), h('span', { class: 'gsub' }, nBoards + (nBoards === 1 ? ' board' : ' boards'))));
     inner.append(h('button', { class: 'tile-new', id: 'newBoard', onclick: () => { const b = WB.newBoard(nextName()); if (S.data.settings.defaultBg) Object.assign(b, S.data.settings.defaultBg); S.data.boards[b.id] = b; S.data.order.unshift(b.id); openBoard(b.id); } }, h('span', { class: 'plus', html: IC.plus }), h('span', { class: 'lbl' }, 'New Whiteboard')));
     for (const id of S.data.order) {
       const b = S.data.boards[id]; if (!b) continue;

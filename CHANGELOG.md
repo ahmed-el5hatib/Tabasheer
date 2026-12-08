@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New: the board gallery has a heading and a board count, so it reads as a page instead of a loose row of tiles.
 - Fix: the More menu. Long labels no longer spill over the row below (three lines, then an ellipsis), the grid scrolls inside the window instead of running off the bottom, and Layers, Group and Ungroup have their own icons.
 - Fix: each theme row in Settings has its own icon (sun, moon, half circle, chalkboard) instead of four copies of the same one.
 - Fix: the Windows installer takes its version from package.json. It was hardcoded, so the 1.3.3 installer reports 1.3.2 in its file properties and in Add or remove programs.
