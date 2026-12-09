@@ -1,0 +1,34 @@
+// Culling: a big board only draws what the window shows, and nothing that should be visible is lost.
+const puppeteer=require(process.env.PUPPETEER_CORE||'/tmp/pt/node_modules/puppeteer-core'),serve=require('./serve.js'),fs=require('fs');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('PASS '+m)}else{fail++;console.log('FAIL '+m)}};
+(async()=>{const srv=await serve(8200+Math.floor(Math.random()*90));
+const br=await puppeteer.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--user-data-dir='+fs.mkdtempSync('/tmp/pq-')]});
+const pg=await br.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+await pg.setViewport({width:1280,height:800});
+await pg.goto('http://127.0.0.1:'+srv.address().port+'/');await pg.waitForSelector('body[data-ready]');await pg.click('#newBoard');await pg.waitForSelector('#board');await sleep(400);
+await pg.evaluate(()=>{const S=WB.app,L=S.board.layers[0].id;S.board.objs=[];
+  for(let i=0;i<1600;i++){const gx=i%40,gy=Math.floor(i/40);S.board.objs.push({id:'o'+i,t:'shape',kind:'rect',x:gx*260,y:gy*200,w:120,h:80,fill:'#99c9ef',stroke:'#0078d7',text:'',layer:L});}
+  S.sel=[];S.board.view={x:0,y:0,z:1};S.render();});
+await sleep(300);
+const countDraws=()=>pg.evaluate(()=>{const orig=WB.drawObj;let n=0;WB.drawObj=function(c,o,redraw){n++;return orig.call(WB,c,o,redraw);};
+  WB.app.render();WB.drawObj=orig;return n;});
+const zoomedIn=await countDraws();
+ok(zoomedIn<60,'a zoomed-in view draws only the objects on screen ('+zoomedIn+' of 1600)');
+const time=await pg.evaluate(()=>{const S=WB.app;const t0=performance.now();for(let i=0;i<10;i++)S.render();return +((performance.now()-t0)/10).toFixed(1);});
+ok(time<40,'a zoomed-in render of a 1600-object board stays fast ('+time+' ms per frame)');
+await pg.evaluate(()=>{WB.app.fitView&&WB.app.fitView();});
+await sleep(200);
+const all=await countDraws();
+ok(all>1500,'fitting the whole board draws them all again ('+all+')');
+await pg.evaluate(()=>{const S=WB.app;S.board.view={x:100,y:100,z:1};S.render();});
+await sleep(200);
+const px=await pg.evaluate(()=>{const S=WB.app,v=S.board.view,o=S.board.objs.find(x=>x.x===0&&x.y===0);
+  const c=document.getElementById('board'),x=c.getContext('2d');const sx=Math.round((o.x+o.w/2)*v.z+v.x),sy=Math.round((o.y+o.h/2)*v.z+v.y);
+  const d=x.getImageData(sx,sy,1,1).data;return [d[0],d[1],d[2]];});
+ok(px[2]>180&&px[0]<200,'the object on screen is still painted ('+px.join(',')+')');
+await pg.evaluate(()=>{const S=WB.app;S.board.view={x:-4000,y:-3000,z:1};S.render();});
+await sleep(200);
+const panned=await countDraws();
+ok(panned>0,'panning to another part of the board draws that part ('+panned+' objects)');
+ok(errs.length===0,'no page errors '+errs.join(';'));
+console.log(pass+' passed, '+fail+' failed');await br.close();srv.close();process.exit(fail?1:0)})();

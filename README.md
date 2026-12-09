@@ -61,6 +61,7 @@ Original code and artwork unless listed in `NOTICE-ICONS.md` (fonts SIL OFL, Mat
 - Alt text on images and lines
 - Reactions (8 emoji) and comments that stay on the board
 - Bring to front, send to back, lock
+- Big boards stay responsive: each frame draws only the objects the window shows (with a margin), so a board with thousands of objects does not pay for the ones off screen
 - Layers: More > Layers adds, renames, reorders, hides and locks layers. New objects go on the active layer, "Move selection" sends the selection to it, hidden layers stay out of the drawing and of every export, and a locked layer cannot be picked
 - Protocol simulator: More > Protocol simulator. Select one or more connectors in the order the packet should travel, press Play, and a labelled dot moves along them; set the label, the speed and looping in the panel
 - Stickers: More > Stickers drops a vector sticker (star, tick, cross, medal, trophy, teacher, student, bulb, book, pencil, robot, rocket and more) in the middle of the board. They are drawn as vector shapes, so they stay sharp at any size and come out as vectors in SVG and PDF exports

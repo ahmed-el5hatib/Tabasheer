@@ -1199,8 +1199,11 @@
     const v = S.board.view;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); WB.drawBackground(ctx, W, H, S.board, v);
     ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, dpr * v.x, dpr * v.y);
+    /* only draw what the window can show: a big board no longer pays for every object off screen */
+    const pad = 48 / v.z, wx0 = -v.x / v.z - pad, wy0 = -v.y / v.z - pad, wx1 = (W - v.x) / v.z + pad, wy1 = (H - v.y) / v.z + pad;
     for (const o of WB.layerOrder(S.board)) {
       if (S.show && o.step > S.show.reveal) continue; /* step-by-step reveal during a slideshow */
+      if (!(o === S.editing || o === S.live || o === WB.placeholderFor)) { const b = WB.bbox(o); if (b.x > wx1 || b.y > wy1 || b.x + b.w < wx0 || b.y + b.h < wy0) continue; }
       if (o === S.editing) { const c = Object.assign({}, o, { text: '' }); WB.drawObj(ctx, c, draw); } else WB.drawObj(ctx, o, draw);
       if (o.locked) { const b = WB.bbox(o); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.font = '14px sans-serif'; ctx.textBaseline = 'top'; ctx.fillText('🔒', b.x + b.w - 22, b.y + 4); }
     }
