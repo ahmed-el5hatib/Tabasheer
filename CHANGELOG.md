@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: align and distribute keep a lane together with the objects inside it. Aligning or distributing lanes used to slide the lane boxes across their contents; the objects now travel with their lane, and an object selected alongside its lane is still placed once.
 - Fix: a lane title follows its band colour, so a dark band gets a light title instead of unreadable dark-on-dark; an explicit title colour still wins.
 - Fix: Help > keyboard shortcuts now lists Group and Ungroup, tidy ink and ink into a shape, and nudging with the arrow keys; they worked but were not written down anywhere.
 - New: More > Fit lane to contents (also on the lane's right-click menu) shrinks or grows a lane to hold the objects inside it, with the title band kept clear of them and a little padding on every side, so a lane drawn first and filled later ends up the right size.
