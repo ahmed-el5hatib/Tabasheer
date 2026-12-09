@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: a long lane title shrinks to the width of its band instead of running out of the lane, on screen and in the SVG and PDF exports (the exporter now honours the same text width the canvas uses).
+- Fix: the Colours popup opens on the roomier side of the selection bar and scrolls inside the window, so its third row (the lane title band) is reachable on a short window.
 - New: a connector can end on a lane. Dropping a connector in the empty part of a lane attaches it to the nearest lane edge, so a link into a stage lands on the stage border and follows the lane when the lane moves; a connector dropped on a box inside the lane still attaches to the box.
 - New: a lane can be recoloured. Selecting a lane now offers the Colours popup with Fill, Outline and a separate Title band colour, so lanes can be colour-coded per stage or per owner; a lane and shapes selected together take the same fill.
 - New: swimlanes. More > Add swimlane (or Add vertical swimlane) puts a lane with a title band on the board; double-click the title to rename it and Enter keeps the name. Lanes move, copy, save with the board and export as vectors, so a flow can be split into stages; moving or dragging a lane carries the objects inside it, and copying a lane copies what is inside it, so a stage stays together.

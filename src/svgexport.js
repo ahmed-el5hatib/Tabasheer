@@ -66,8 +66,8 @@
     fillRect(x, y, w, h) { const d = this.d; this.beginPath(); this.rect(x, y, w, h); this.fill(); this.d = d; }
     strokeRect(x, y, w, h) { const d = this.d; this.beginPath(); this.rect(x, y, w, h); this.stroke(); this.d = d; }
     clearRect() { }
-    fillText(t, x, y) { this.text(t, x, y, true); } strokeText(t, x, y) { this.text(t, x, y, false); }
-    text(t, x, y, fill) {
+    fillText(t, x, y, mw) { this.text(t, x, y, true, mw); } strokeText(t, x, y, mw) { this.text(t, x, y, false, mw); }
+    text(t, x, y, fill, mw) {
       if (t == null || t === '') return; const s = this.st;
       const fam = /(?:\d+(?:\.\d+)?px)\s+(.*)$/.exec(s.font); if (fam) fam[1].split(',').forEach((n) => this.fonts.add(n.trim().replace(/^["']|["']$/g, '')));
       const anchor = { left: 'start', start: s.direction === 'rtl' ? 'end' : 'start', center: 'middle', right: 'end', end: s.direction === 'rtl' ? 'start' : 'end' }[s.textAlign] || 'start';
@@ -77,7 +77,11 @@
       if (px && pu) this.minFont = Math.min(this.minFont, +px[1] * msx / pu);
       if (this.opt.font) this.fonts.add(this.opt.font);
       if (this.opt.font) fnt = fnt.replace(/([\d.]+px)\s+.*$/, (m, a) => a + " '" + this.opt.font + "', serif");
-      this.out.push(`<text x="${f2(x)}" y="${f2(y)}" style="font:${esc(fnt)}" text-anchor="${anchor}" dominant-baseline="${base}" direction="${s.direction}" unicode-bidi="plaintext" ${fill ? `fill="${this.paint(s.fillStyle)}"` : `fill="none" stroke="${this.paint(s.strokeStyle)}" stroke-width="${f2(s.lineWidth)}"`} xml:space="preserve"${this.gattr()}>${esc(t)}</text>`);
+      /* a maxWidth shrinks the text on the canvas; do the same here so a clipped lane title is not spilling in SVG and PDF exports */
+      let k = 1;
+      if (mw != null && mw > 0) { try { const sc = scratch(); sc.font = fnt; const wpx = sc.measureText(String(t)).width; if (wpx > mw) k = Math.max(0.02, mw / wpx); } catch (e) { } }
+      if (k < 1) this.out.push(`<g transform="translate(${f2(x)} ${f2(y)}) scale(${f2(k)} 1) translate(${f2(-x)} ${f2(-y)})">`);
+      this.out.push(`<text x="${f2(x)}" y="${f2(y)}" style="font:${esc(fnt)}"  text-anchor="${anchor}" dominant-baseline="${base}" direction="${s.direction}" unicode-bidi="plaintext" ${fill ? `fill="${this.paint(s.fillStyle)}"` : `fill="none" stroke="${this.paint(s.strokeStyle)}" stroke-width="${f2(s.lineWidth)}"`} xml:space="preserve"${this.gattr()}>${esc(t)}</text>${k < 1 ? '</g>' : ''}`);
     }
     drawImage(img, x, y, w, h) {
       /* vector equation (svg data URL from MathJax): inline the paths instead of embedding an image */

@@ -1402,7 +1402,12 @@
     if (anyB) rows.push(mkRow('head', ar ? 'شريط العنوان' : 'Title band', WB.SHAPE_FILLS.concat(extra), anyB[bandKeyOf(anyB)] || ''));
     const mark = () => pop.querySelectorAll('.rrow').forEach(r => { const o = objs.find(x => keyFor(x, r.dataset.kind)); const cur = o && o[keyFor(o, r.dataset.kind)]; r.querySelectorAll('.dot').forEach(d => { d.style.outline = d.dataset.color === cur ? '2px solid var(--accent)' : ''; }); });
     const pop = h('div', { class: 'recolorpop selpop', style: 'padding:10px 12px;min-width:240px;cursor:default', onmousedown: (e) => e.stopPropagation() }, h('div', { style: 'color:var(--text-2);font-size:11px' }, objs.length + (ar ? ' عنصر محدد' : ' selected')), ...rows);
-    const bb = bar.getBoundingClientRect(), sb = stage.getBoundingClientRect(); pop.style.left = Math.max(4, bb.left - sb.left) + 'px'; pop.style.top = (bb.bottom - sb.top + 6) + 'px'; stage.append(pop); mark();
+    const bb = bar.getBoundingClientRect(), sb = stage.getBoundingClientRect(); pop.style.left = Math.max(4, bb.left - sb.left) + 'px'; stage.append(pop);
+    /* three colour rows can be taller than the window: open on the roomier side of the bar and scroll inside, so no row is unreachable */
+    const below = window.innerHeight - bb.bottom - 12, above = bb.top - 12, nat = pop.offsetHeight;
+    if (nat > below) { const useAbove = above > below; pop.style.maxHeight = Math.max(160, Math.min(useAbove ? above : below, nat)) + 'px'; pop.style.overflowY = 'auto'; pop.style.top = (useAbove ? Math.max(4, bb.top - sb.top - Math.min(nat, above) - 6) : (bb.bottom - sb.top + 6)) + 'px'; }
+    else pop.style.top = (bb.bottom - sb.top + 6) + 'px';
+    mark();
   }
   function selBarBase() {
     stage.querySelectorAll('.recolorpop,.alignpop,.linepop').forEach(e => e.remove());
