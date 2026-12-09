@@ -50,6 +50,7 @@ Original code and artwork unless listed in `NOTICE-ICONS.md` (fonts SIL OFL, Mat
 - Laser pointer with a smooth, single-pass trail
 - Ruler that rotates with the mouse wheel and snaps ink to its edge
 - Optional "Enhance inked shapes": a rough line, rectangle, ellipse, triangle, diamond, pentagon or hexagon drawn with the pen is replaced by a clean shape with straight edges (a scribble is left alone)
+- Turn ink into a real shape: select a drawn outline and pick More > Turn ink into a shape (Alt+Shift+B) to get a shape object with a fill in the ink colour, ready for the shape tools; Alt+B only tidies the stroke
 
 **Objects on the board**
 - Sticky notes with 12 colours and a note grid layout

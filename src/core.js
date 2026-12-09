@@ -294,6 +294,30 @@ WB.polyFromStroke = (pts, diag) => {
   return v;
 };
 
+/* A recognised ink stroke turned into a real shape object (rect, ellipse, triangle, diamond, pentagon, hexagon), so it gets a fill and the shape tools. */
+WB.shapeFromStroke = (o) => {
+  const raw = o.pts.map(p => [p[0], p[1]]);
+  const en = WB.enhance(raw, o.color, o.w);
+  let pts;
+  if (en && en.pts && en.pts.length >= 3) pts = en.pts.map(p => [p[0], p[1]]).slice(0, -1);
+  else {
+    /* a stroke that is already a clean closed outline (the pen's own shape enhancement ran first) is used as it is */
+    const closed = raw.length >= 4 && raw.length <= 9 && Math.hypot(raw[0][0] - raw[raw.length - 1][0], raw[0][1] - raw[raw.length - 1][1]) < 2;
+    if (!closed) return null;
+    pts = raw.slice(0, -1);
+  }
+  if (pts.length < 3) return null;
+  const b = WB.bbox({ t: 'stroke', pts, w: 0 });
+  let kind = null;
+  if (pts.length > 20) kind = 'ellipse';
+  else if (pts.length === 3) kind = 'triangle';
+  else if (pts.length === 4) { const dx = Math.abs(pts[1][0] - pts[0][0]), dy = Math.abs(pts[1][1] - pts[0][1]); kind = (dx > dy * 1.6 || dy > dx * 1.6) ? 'rect' : 'diamond'; }
+  else if (pts.length === 5) kind = 'pentagon';
+  else if (pts.length === 6) kind = 'hexagon';
+  if (!kind) return null;
+  return { kind, x: b.x, y: b.y, w: b.w, h: b.h };
+};
+
 /* ---------- shape paths ---------- */
 WB.poly = (kind) => {
   const reg = (n, rot) => Array.from({ length: n }, (_, i) => { const a = rot + i / n * Math.PI * 2; return [0.5 + 0.5 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)]; });
