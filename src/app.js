@@ -1515,7 +1515,13 @@
     for (const o of list) { if (!o || o.locked || done.has(o)) continue; done.add(o); if (o.t === 'swimlane') kids.push(...laneKids(o)); WB.translate(o, dx, dy); }
     for (const c of kids) { if (done.has(c)) continue; done.add(c); WB.translate(c, dx, dy); }
   }
-  function duplicate() { const cp = S.sel.filter(o => !o.locked).map(o => { const c = JSON.parse(JSON.stringify(o)); c.id = WB.uid(); delete c.a1; delete c.a2; WB.translate(c, 24, 24); return c; }); if (!cp.length) return; S.board.objs.push(...cp); S.sel = cp; commit(); renderChrome(); draw(); }
+  function duplicate() {
+    /* a copied lane brings copies of what sits inside it, so a stage can be reused whole; anything selected in its own right is copied once */
+    const src = []; const seen = new Set();
+    for (const o of S.sel) { if (o.locked || seen.has(o)) continue; seen.add(o); src.push(o); if (o.t === 'swimlane') for (const c of laneKids(o)) { if (!seen.has(c)) { seen.add(c); src.push(c); } } }
+    const cp = src.map(o => { const c = JSON.parse(JSON.stringify(o)); c.id = WB.uid(); delete c.a1; delete c.a2; WB.translate(c, 24, 24); return c; });
+    if (!cp.length) return; S.board.objs.push(...cp); S.sel = cp; commit(); renderChrome(); draw();
+  }
   function sendBack() { if (!S.sel.length) return; const set = new Set(S.sel); S.board.objs = S.sel.concat(S.board.objs.filter(o => !set.has(o))); commit(); draw(); }
   function convertToShape() { const st = S.sel.filter(o => o.t === 'stroke' && !o.locked); if (!st.length) { toast('Select an ink stroke first'); return; } let n = 0; for (const o of st) { const en = WB.enhance(o.pts.map(p => [p[0], p[1]]), o.color, o.w); if (en) { en.alpha = o.alpha; en.id = o.id; S.board.objs[S.board.objs.indexOf(o)] = en; S.sel[S.sel.indexOf(o)] = en; n++; } } if (n) commit(); else toast('No shape recognised'); renderChrome(); draw(); }
   /* ink to a real shape: the same recognition, but the result is a shape object with a fill, not a cleaned-up stroke */
