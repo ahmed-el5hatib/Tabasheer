@@ -121,7 +121,10 @@
     const c = new SvgCtx(w, h, copt); const pad2 = PADU; 
     if (!opts.transparent) WB.drawBackground(c, w, h, board, { x: -b.x + pad2, y: -b.y + pad2, z: 1 });
     c.setTransform(1, 0, 0, 1, -b.x + pad2, -b.y + pad2);
+    /* exports always use the board's real colours, never the on-screen dark-theme step for lane bodies */
+    const laneBody0 = WB.laneBody; WB.laneBody = '#ffffff';
     for (const o of objs) { c.out.push(`<g data-id="${esc(o.id || '')}">`); WB.drawObj(c, o); while (c.stack.length) c.restore(); c.out.push('</g>'); }
+    WB.laneBody = laneBody0;
     let style = ''; if (opts.embedFonts !== false) { const css = await WB.svgFontFaces(c.fonts); if (css) style = `<style>${css}</style>`; }
     const fw = (n) => +n.toFixed(3), PX = 96 / 25.4; const svg = `<svg xmlns="http://www.w3.org/2000/svg" ${mm ? `width="${fw(mm.w)}mm" height="${fw(mm.h)}mm"` : `width="${w}" height="${h}"`} viewBox="0 0 ${fw(w)} ${fw(h)}" shape-rendering="geometricPrecision" text-rendering="geometricPrecision"><title>${esc(board.name || (window.APP_NAME || 'Tabasheer'))}</title>${style}<defs>${c.defs.join('')}</defs>${c.out.join('')}</svg>`;
     return mm ? { svg, w: mm.w * PX, h: mm.h * PX, mmW: mm.w, mmH: mm.h, minFontPt: c.minFont < 1e8 ? c.minFont : null } : { svg, w, h };

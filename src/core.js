@@ -582,7 +582,10 @@ WB.renderBoard = (board, maxW, maxH, pad, maxS) => { /* the Dune Rise font is lo
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
   const ctx = c.getContext('2d'); WB.drawBackground(ctx, c.width, c.height, board, { x: (-b.x + pad) * s, y: (-b.y + pad) * s, z: s });
   ctx.setTransform(s, 0, 0, s, (-b.x + pad) * s, (-b.y + pad) * s);
+  /* an offscreen render (PNG, PDF, thumbnails) uses the board's real colours, not the on-screen dark-theme lane body step */
+  const laneBody0 = WB.laneBody; WB.laneBody = '#ffffff';
   for (const o of objs) WB.drawObj(ctx, o);
+  WB.laneBody = laneBody0;
   return c;
 };
 
