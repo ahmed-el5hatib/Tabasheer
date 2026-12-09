@@ -623,6 +623,7 @@
       layers: svg('<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/>', 20, 20),
       group: svg('<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><rect x="7" y="7" width="5" height="5" rx="1"/><rect x="12.5" y="12" width="5" height="5" rx="1"/>', 20, 20),
       frames: svg('<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M7 9.5v5M12 9.5v5M17 9.5v5"/>', 20, 20),
+      sticker: svg('<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01"/><path d="M8.5 14.5a4.5 4.5 0 007 0"/>', 20, 20),
       packet: svg('<circle cx="4.5" cy="12" r="2.5"/><circle cx="19.5" cy="12" r="2.5"/><path d="M7.5 12h9"/><path d="M14 9l3 3-3 3"/>', 20, 20),
       ungroup: svg('<path d="M3 8V5a2 2 0 012-2h3"/><path d="M16 3h3a2 2 0 012 2v3"/><path d="M21 16v3a2 2 0 01-2 2h-3"/><path d="M8 21H5a2 2 0 01-2-2v-3"/><rect x="9" y="9" width="6" height="6" rx="1"/>', 20, 20)
     };
@@ -633,6 +634,7 @@
     it('Add template', 'Protocol simulator (animated packets)', () => { closeMenu(); protoPanel(); }, false, MO_IC.packet);
     it('Add template', 'Templates', () => templatesModal());
     it('Add image', 'Images', () => $('#fileImage').click());
+    it('Add template', 'Stickers', () => { closeMenu(); stickersPanel(); }, false, MO_IC.sticker);
     it('Add template', 'Devices and IT symbols', () => devicesDialog());
     it('Add template', 'Diagram and protocol templates', () => diagramTemplates());
     it('Add template', 'Text to diagram (Mermaid)', () => textDiagramDialog());
@@ -836,6 +838,30 @@
     root.append(panel);
   }
   S.protoPanel = protoPanel; S.protoPlay = protoPlay; S.protoStop = protoStop; S.protoRestart = protoRestart; S.protoState = protoState;
+  /* ---------- stickers ---------- */
+  function addSticker(ch, sz) {
+    const c = center(), s = sz || 96;
+    const o = { id: WB.uid(), t: 'sticker', char: ch, x: Math.round(c.x - s / 2), y: Math.round(c.y - s / 2), w: s, h: s, layer: S.board.activeLayer };
+    S.board.objs.push(o); S.sel = [o]; commit(); renderChrome(); draw();
+    return o;
+  }
+  function stickersPanel() {
+    closeMenu();
+    const old = $('#stickersPanel'); if (old) old.remove();
+    const bg = h('div', { class: 'modal-bg', id: 'stickersPanel', onclick: (e) => { if (e.target === bg) bg.remove(); } });
+    const groups = [];
+    for (const st of WB.STICKERS) { let g = groups.find(x => x.name === st.group); if (!g) groups.push(g = { name: st.group, items: [] }); g.items.push(st); }
+    const card = h('div', { class: 'modal', style: 'width:min(560px,92vw);max-height:80vh;overflow:auto' },
+      h('h2', null, 'Stickers'),
+      h('div', { style: 'margin:0 0 10px;color:#605e5c;font-size:13px' }, 'Click a sticker to drop it in the middle of the board, then drag a corner to resize it.'),
+      ...groups.map(g => h('div', null,
+        h('div', { style: 'font-weight:600;font-size:13px;margin:10px 0 4px' }, g.name),
+        h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px' },
+          g.items.map(st => h('button', { class: 'stk', 'data-sticker': st.id, title: st.name, 'aria-label': st.name, style: 'height:52px;border:1px solid #e0e0e0;border-radius:8px;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center', html: WB.stickerSVG(st.id, 30), onclick: () => { bg.remove(); addSticker(st.id); } }))))),
+      h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: () => bg.remove() }, 'Close')));
+    bg.append(card); root.append(bg);
+  }
+  S.stickersPanel = stickersPanel; S.addSticker = addSticker;
   function moreItems() {
     return [{ text: 'Insert image…', icon: IC.img, fn: () => $('#fileImage').click() }, { text: 'Insert document (PDF)…', icon: IC.doc, fn: () => $('#fileDoc').click() }, '-', { text: 'Templates…', icon: IC.tmpl, fn: () => templatesModal() }]
       
@@ -1797,7 +1823,7 @@
     else if (d.h === 'w' && o.t === 'text') { const x1 = g.x + (g.w || 400); o.x = Math.min(w.x, x1 - 60); o.w = x1 - o.x; }
     else if (d.h === 'e') o.w = Math.max(40, w.x - o.x);
     else if (o.t === 'react') { o.size = Math.max(20, Math.max(w.x - o.x, w.y - o.y)); }
-    else if (o.t === 'image' && g.w) { /* web (measured, 300x200 image dragged by +100,+5 from the SE corner: width +72, aspect kept at 1.50): scale follows the pointer projected on the diagonal from the opposite corner */ const ax = d.h[1] === 'e' ? g.x : g.x + g.w, ay = d.h[0] === 's' ? g.y : g.y + g.h, hx = d.h[1] === 'e' ? g.x + g.w : g.x, hy = d.h[0] === 's' ? g.y + g.h : g.y, vx = hx - ax, vy = hy - ay; let k = ((w.x - ax) * vx + (w.y - ay) * vy) / (vx * vx + vy * vy); k = Math.max(k, 30 / g.w); o.w = g.w * k; o.h = g.h * k; o.x = d.h[1] === 'e' ? g.x : g.x + g.w - o.w; o.y = d.h[0] === 's' ? g.y : g.y + g.h - o.h; }
+    else if ((o.t === 'image' || o.t === 'sticker') && g.w) { /* web (measured, 300x200 image dragged by +100,+5 from the SE corner: width +72, aspect kept at 1.50): scale follows the pointer projected on the diagonal from the opposite corner */ const ax = d.h[1] === 'e' ? g.x : g.x + g.w, ay = d.h[0] === 's' ? g.y : g.y + g.h, hx = d.h[1] === 'e' ? g.x + g.w : g.x, hy = d.h[0] === 's' ? g.y + g.h : g.y, vx = hx - ax, vy = hy - ay; let k = ((w.x - ax) * vx + (w.y - ay) * vy) / (vx * vx + vy * vy); k = Math.max(k, 30 / g.w); o.w = g.w * k; o.h = g.h * k; o.x = d.h[1] === 'e' ? g.x : g.x + g.w - o.w; o.y = d.h[0] === 's' ? g.y : g.y + g.h - o.h; }
     else { o.w = Math.max(40, w.x - o.x); o.h = Math.max(30, w.y - o.y); }
     draw();
   }

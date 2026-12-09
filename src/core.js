@@ -36,6 +36,62 @@ WB.connAt = (o, u) => {
   return [p[p.length - 1][0], p[p.length - 1][1]];
 };
 WB.EMOJIS = ['⭐', '❤️', '✅', '❌', '👍', '❓', '😊', '👏'];
+/* Sticker library: small vector drawings on a 24x24 grid, so they look the same everywhere, scale cleanly and export as vectors.
+   Every sticker is a list of primitives: circle, rect, poly, line, text. */
+WB.STICKERS = [
+  { id: 'star', name: 'Star', group: 'Marks', shapes: [{ k: 'poly', pts: [[12,2.5],[14.9,8.6],[21.5,9.5],[16.7,14.1],[17.9,20.7],[12,17.6],[6.1,20.7],[7.3,14.1],[2.5,9.5],[9.1,8.6]], fill: '#ffb900' }] },
+  { id: 'check', name: 'Correct', group: 'Marks', shapes: [{ k: 'line', pts: [[4.5,12.5],[9.5,18],[19.5,6.5]], stroke: '#107c10', sw: 3.4 }] },
+  { id: 'cross', name: 'Wrong', group: 'Marks', shapes: [{ k: 'line', pts: [[6,6],[18,18]], stroke: '#d13438', sw: 3.4 }, { k: 'line', pts: [[18,6],[6,18]], stroke: '#d13438', sw: 3.4 }] },
+  { id: 'question', name: 'Question', group: 'Marks', shapes: [{ k: 'text', x: 12, y: 19, t: '?', size: 21, fill: '#0f6cbd' }] },
+  { id: 'bang', name: 'Important', group: 'Marks', shapes: [{ k: 'poly', pts: [[12,2.5],[22,20.5],[2,20.5]], fill: '#ffb900' }, { k: 'text', x: 12, y: 18.5, t: '!', size: 13, fill: '#201f1e' }] },
+  { id: 'target', name: 'On target', group: 'Marks', shapes: [{ k: 'circle', cx: 12, cy: 12, r: 9.2, fill: '#fff', stroke: '#d13438', sw: 2 }, { k: 'circle', cx: 12, cy: 12, r: 5.6, fill: '#fff', stroke: '#d13438', sw: 2 }, { k: 'circle', cx: 12, cy: 12, r: 2.3, fill: '#d13438' }] },
+  { id: 'heart', name: 'Heart', group: 'Marks', shapes: [{ k: 'circle', cx: 8.8, cy: 9.6, r: 4.3, fill: '#e81123' }, { k: 'circle', cx: 15.2, cy: 9.6, r: 4.3, fill: '#e81123' }, { k: 'poly', pts: [[4.6,11],[19.4,11],[12,20.5]], fill: '#e81123' }] },
+  { id: 'medal', name: 'Medal', group: 'Marks', shapes: [{ k: 'poly', pts: [[8.5,13],[6,21.5],[12,18.6],[18,21.5],[15.5,13]], fill: '#0f6cbd' }, { k: 'circle', cx: 12, cy: 9, r: 5.8, fill: '#ffb900' }] },
+  { id: 'trophy', name: 'Trophy', group: 'Marks', shapes: [{ k: 'poly', pts: [[7,3.5],[17,3.5],[16,10],[12,13],[8,10]], fill: '#ffb900' }, { k: 'rect', x: 11, y: 13, w: 2, h: 4, fill: '#ffb900' }, { k: 'rect', x: 7.5, y: 17.5, w: 9, h: 2.6, rx: 0.8, fill: '#8a8886' }] },
+  { id: 'bulb', name: 'Idea', group: 'Teaching', shapes: [{ k: 'circle', cx: 12, cy: 9.5, r: 6, fill: '#ffb900' }, { k: 'rect', x: 9.6, y: 15, w: 4.8, h: 3.6, fill: '#8a8886' }, { k: 'rect', x: 10, y: 19.2, w: 4, h: 2, rx: 0.6, fill: '#605e5c' }] },
+  { id: 'book', name: 'Book', group: 'Teaching', shapes: [{ k: 'rect', x: 4.5, y: 4, w: 15, h: 16, rx: 1.4, fill: '#0f6cbd' }, { k: 'rect', x: 7, y: 4, w: 1.3, h: 16, fill: '#fff' }] },
+  { id: 'pencil', name: 'Pencil', group: 'Teaching', shapes: [{ k: 'poly', pts: [[6.5,17.5],[8.5,19.5],[18.5,9.5],[16.5,7.5]], fill: '#ffb900' }, { k: 'poly', pts: [[6.5,17.5],[8.5,19.5],[4.5,21.5]], fill: '#605e5c' }, { k: 'poly', pts: [[16.5,7.5],[18.5,9.5],[20.8,6.6],[18.4,5.2]], fill: '#d13438' }] },
+  { id: 'teacher', name: 'Teacher', group: 'Teaching', shapes: [{ k: 'circle', cx: 12, cy: 9.5, r: 4.2, fill: '#f6d3b0' }, { k: 'poly', pts: [[3.6,6.2],[12,2.4],[20.4,6.2],[12,10]], fill: '#201f1e' }, { k: 'rect', x: 9.2, y: 12.5, w: 5.6, h: 7.5, rx: 1.6, fill: '#0f6cbd' }, { k: 'line', pts: [[18.6,6.6],[18.6,11.5]], stroke: '#ffb900', sw: 1.2 }] },
+  { id: 'student', name: 'Student', group: 'Teaching', shapes: [{ k: 'circle', cx: 12, cy: 9.5, r: 4.2, fill: '#f6d3b0' }, { k: 'poly', pts: [[5,7.4],[12,4],[19,7.4],[12,10.6]], fill: '#0f6cbd' }, { k: 'rect', x: 9.2, y: 12.5, w: 5.6, h: 7.5, rx: 1.6, fill: '#107c10' }] },
+  { id: 'robot', name: 'Robot', group: 'Fun', shapes: [{ k: 'rect', x: 5.5, y: 7, w: 13, h: 9.5, rx: 2, fill: '#8a8886' }, { k: 'circle', cx: 9.5, cy: 11.6, r: 1.7, fill: '#fff' }, { k: 'circle', cx: 14.5, cy: 11.6, r: 1.7, fill: '#fff' }, { k: 'rect', x: 10.2, y: 17, w: 3.6, h: 3.5, rx: 0.8, fill: '#605e5c' }, { k: 'line', pts: [[12,7],[12,4.2]], stroke: '#605e5c', sw: 1.4 }, { k: 'circle', cx: 12, cy: 3.2, r: 1.3, fill: '#d13438' }] },
+  { id: 'rocket', name: 'Rocket', group: 'Fun', shapes: [{ k: 'circle', cx: 12, cy: 10, r: 4, fill: '#f3f2f1', stroke: '#605e5c', sw: 1.2 }, { k: 'poly', pts: [[8.6,12.5],[5,19.5],[8.8,18.2]], fill: '#d13438' }, { k: 'poly', pts: [[15.4,12.5],[19,19.5],[15.2,18.2]], fill: '#d13438' }, { k: 'circle', cx: 12, cy: 8.6, r: 1.7, fill: '#0f6cbd' }] },
+  { id: 'coffee', name: 'Coffee', group: 'Fun', shapes: [{ k: 'rect', x: 5, y: 8, w: 10.5, h: 10, rx: 1.6, fill: '#fff', stroke: '#605e5c', sw: 1.4 }, { k: 'circle', cx: 17, cy: 12.5, r: 2.6, fill: '#fff', stroke: '#605e5c', sw: 1.4 }, { k: 'rect', x: 3.6, y: 19.2, w: 13.4, h: 1.9, rx: 0.9, fill: '#8a8886' }] }
+];
+/* Sticker markup for the picker, drawn from the same primitives so the preview always matches the board. */
+WB.stickerSVG = (id, px) => {
+  const st = WB.STICKERS.find(x => x.id === id); if (!st) return '';
+  const f = (n) => Math.round(n * 100) / 100;
+  const body = st.shapes.map(sh => {
+    if (sh.k === 'circle') return `<circle cx="${f(sh.cx)}" cy="${f(sh.cy)}" r="${f(sh.r)}" fill="${sh.fill || 'none'}" stroke="${sh.stroke || 'none'}" stroke-width="${sh.sw || 0}"/>`;
+    if (sh.k === 'rect') return `<rect x="${f(sh.x)}" y="${f(sh.y)}" width="${f(sh.w)}" height="${f(sh.h)}" rx="${sh.rx || 0}" fill="${sh.fill || 'none'}" stroke="${sh.stroke || 'none'}" stroke-width="${sh.sw || 0}"/>`;
+    if (sh.k === 'poly') return `<polygon points="${sh.pts.map(q => f(q[0]) + ',' + f(q[1])).join(' ')}" fill="${sh.fill || 'none'}"/>`;
+    if (sh.k === 'line') return `<polyline points="${sh.pts.map(q => f(q[0]) + ',' + f(q[1])).join(' ')}" fill="none" stroke="${sh.stroke}" stroke-width="${sh.sw || 2}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    return `<text x="${f(sh.x)}" y="${f(sh.y)}" font-size="${sh.size}" font-family="Segoe UI,system-ui,sans-serif" font-weight="bold" text-anchor="middle" fill="${sh.fill}">${sh.t}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 24 24" width="${px}" height="${px}" aria-hidden="true">${body}</svg>`;
+};
+/* Draw a sticker onto a board context. Coordinates are worked out in board space, so the vector export gets the same picture. */
+WB.drawSticker = (ctx, o) => {
+  const st = WB.STICKERS.find(x => x.id === o.char) || WB.STICKERS[0];
+  const k = Math.min(Math.abs(o.w), Math.abs(o.h)) / 24, ox = o.x + (Math.abs(o.w) - 24 * k) / 2, oy = o.y + (Math.abs(o.h) - 24 * k) / 2;
+  ctx.save();
+  ctx.globalAlpha = (o.alpha == null ? 1 : o.alpha / 100);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const X = (v) => ox + v * k, Y = (v) => oy + v * k;
+  for (const sh of st.shapes) {
+    if (sh.k === 'text') { ctx.font = 'bold ' + (sh.size * k) + 'px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = sh.fill; ctx.fillText(sh.t, X(sh.x), Y(sh.y)); continue; }
+    ctx.beginPath();
+    if (sh.k === 'circle') ctx.arc(X(sh.cx), Y(sh.cy), sh.r * k, 0, Math.PI * 2);
+    else if (sh.k === 'rect') {
+      const r = Math.min(sh.rx || 0, sh.w / 2, sh.h / 2) * k;
+      if (ctx.roundRect) ctx.roundRect(X(sh.x), Y(sh.y), sh.w * k, sh.h * k, r); else ctx.rect(X(sh.x), Y(sh.y), sh.w * k, sh.h * k);
+    }
+    else if (sh.k === 'poly' || sh.k === 'line') { sh.pts.forEach((q, i) => i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1]))); if (sh.k === 'poly') ctx.closePath(); }
+    if (sh.fill) { ctx.fillStyle = sh.fill; ctx.fill(); }
+    if (sh.stroke) { ctx.strokeStyle = sh.stroke; ctx.lineWidth = (sh.sw || 1) * k; ctx.stroke(); }
+  }
+  ctx.restore();
+};
 
 /* ---------- storage ---------- */
 WB.store = {
@@ -363,6 +419,7 @@ WB.drawObj = (ctx, o, redraw) => {
         if (o.liked) { ctx.save(); ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 3; ctx.beginPath(); ctx.roundRect(o.x + 17, o.y + o.h - 35, 36, 26, 13); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = '#201f1e'; ctx.font = '15px "Segoe UI Emoji","Segoe UI",sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText('\u{1F44D} 1', o.x + 35, o.y + o.h - 22); ctx.restore(); } }
       break;
     }
+    case 'sticker': { WB.drawSticker(ctx, o); break; }
     case 'text': {
       const fam = WB.famOf(o.ff, WB.FONT), fw = o.bold ? 'bold ' : '';
       ctx.font = `${fw}${o.size}px ${fam}`; const saved = WB.FONT; WB.FONT = fam;
