@@ -470,10 +470,10 @@ WB.drawObj = (ctx, o, redraw) => {
         if (vert) {
           ctx.save(); ctx.translate(o.x + band / 2, o.y + o.h / 2); ctx.rotate(-Math.PI / 2);
           ctx.font = 'bold 14px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText(o.text, 0, 0); ctx.restore();
+          ctx.fillText(o.text, 0, 0, Math.max(20, o.h - 16)); ctx.restore(); /* a long title shrinks to the band instead of running out of the lane */
         } else {
           ctx.font = 'bold 14px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-          ctx.fillText(o.text, o.x + 12, o.y + band / 2);
+          ctx.fillText(o.text, o.x + 12, o.y + band / 2, Math.max(20, o.w - 24));
         }
       }
       ctx.restore();

@@ -16,6 +16,10 @@ ok(await pg.evaluate(()=>!!document.getElementById('selRecolor')),'selecting a l
 await pg.evaluate(()=>document.getElementById('selRecolor').click());await sleep(250);
 const rows=await pg.evaluate(()=>[...document.querySelectorAll('.recolorpop .rrow')].map(r=>r.dataset.kind+':'+r.querySelector('div').textContent.trim()));
 ok(rows.includes('fill:Fill')&&rows.includes('stroke:Outline')&&rows.includes('head:Title band'),'the popup has Fill, Outline and Title band rows ('+rows.join(', ')+')');
+// the popup never runs off the window: it opens on the roomier side and scrolls
+const fit=await pg.evaluate(()=>{const p=document.querySelector('.recolorpop'),r=p.getBoundingClientRect();
+  return {top:Math.round(r.top),bottom:Math.round(r.bottom),vh:window.innerHeight,scroll:p.scrollHeight>p.clientHeight+1};});
+ok(fit.bottom<=fit.vh+1&&fit.top>=0,'the colours popup stays inside the window ('+JSON.stringify(fit)+')');
 // 3. a fill colour paints the lane body
 const fillC=await pg.evaluate(()=>{const r=[...document.querySelectorAll('.recolorpop .rrow')].find(x=>x.dataset.kind==='fill');const d=r.querySelectorAll('.dot')[2];const c=d.dataset.color;d.click();return c;});await sleep(300);
 const fill=await pg.evaluate(()=>{const S=WB.app,l=S.board.objs.find(o=>o.t==='swimlane'),v=S.board.view,c=document.getElementById('board'),x=c.getContext('2d');
