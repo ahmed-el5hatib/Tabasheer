@@ -48,7 +48,7 @@ Original code and artwork unless listed in `NOTICE-ICONS.md` (fonts SIL OFL, Mat
 - Straight line: hold Shift while inking
 - Laser pointer with a smooth, single-pass trail
 - Ruler that rotates with the mouse wheel and snaps ink to its edge
-- Optional "Enhance inked shapes": a rough rectangle, ellipse, triangle or line drawn with the pen is replaced by a clean shape
+- Optional "Enhance inked shapes": a rough line, rectangle, ellipse, triangle, diamond, pentagon or hexagon drawn with the pen is replaced by a clean shape with straight edges (a scribble is left alone)
 
 **Objects on the board**
 - Sticky notes with 12 colours and a note grid layout

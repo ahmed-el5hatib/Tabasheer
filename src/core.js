@@ -171,10 +171,13 @@ WB.enhance = function (pts, color, w) {
   // straight line
   const chord = Math.hypot(last[0] - first[0], last[1] - first[1]);
   if (len > 0 && chord / len > 0.95) {
-    return { t: 'stroke', pts: [[first[0], first[1], 1], [last[0], last[1], 1]], color, w, hl: false, arrow: 0 };
+    return { t: 'stroke', pts: [[first[0], first[1], 1], [last[0], last[1], 1]], color, w, hl: false, arrow: 0, snap: 1 };
   }
   // closed shape?
   if (chord > diag * 0.3 || bw < 25 || bh < 25) return null;
+  const poly = WB.polyFromStroke(pts, diag);
+  const polyStroke = (v) => { const c = v.concat([[v[0][0], v[0][1]]]); return { t: 'stroke', pts: c.map(p => [p[0], p[1], 1]), color, w, hl: false, arrow: 0, snap: 1 }; };
+  if (poly && poly.length >= 5) return polyStroke(poly);
   // rectangle: points close to bbox edges; ellipse: points close to ellipse
   let eE = 0, eR = 0; const cx = bx + bw / 2, cy = by + bh / 2;
   for (const p of pts) {
@@ -183,11 +186,56 @@ WB.enhance = function (pts, color, w) {
     eR += Math.min(Math.abs(Math.abs(nx) - 1), Math.abs(Math.abs(ny) - 1));
   }
   eE /= pts.length; eR /= pts.length;
-  if (Math.min(eE, eR) > 0.12) return null;
+  if (Math.min(eE, eR) > 0.12) { if (!poly) return null; return polyStroke(poly); }
   const out = [];
   if (eR < eE) { out.push([bx, by], [bx + bw, by], [bx + bw, by + bh], [bx, by + bh], [bx, by]); }
   else { for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2; out.push([cx + Math.cos(a) * bw / 2, cy + Math.sin(a) * bh / 2]); } }
-  return { t: 'stroke', pts: out.map(p => [p[0], p[1], 1]), color, w, hl: false, arrow: 0 };
+  return { t: 'stroke', pts: out.map(p => [p[0], p[1], 1]), color, w, hl: false, arrow: 0, snap: 1 };
+};
+
+/* Simplest a stroke down to its corners (Ramer-Douglas-Peucker), for the polygon shapes ink recognition can snap to. */
+WB.simplify = (pts, tol) => {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Array(pts.length).fill(false);
+  keep[0] = keep[pts.length - 1] = true;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    let best = -1, bd = tol;
+    for (let i = a + 1; i < b; i++) { const d = WB.distSeg(pts[i][0], pts[i][1], pts[a][0], pts[a][1], pts[b][0], pts[b][1]); if (d > bd) { bd = d; best = i; } }
+    if (best > 0) { keep[best] = true; stack.push([a, best], [best, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+};
+/* A closed stroke with 3 to 6 clean corners comes back as those corners; anything else returns null. */
+WB.polyFromStroke = (pts, diag) => {
+  const closed = pts.concat([[pts[0][0], pts[0][1]]]);
+  const simp = WB.simplify(closed, Math.max(3, diag * 0.045));
+  /* hand-drawn corners often come back twice a few pixels apart: keep one of each */
+  const v = [];
+  for (const p of simp) { const last = v[v.length - 1]; if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > diag * 0.1) v.push(p); }
+  if (v.length > 1 && Math.hypot(v[0][0] - v[v.length - 1][0], v[0][1] - v[v.length - 1][1]) < diag * 0.12) v.pop();
+  /* drop corners that are almost straight or almost on top of a neighbour: hand-drawn edges often pick up a stray one */
+  const angAt = (a, p, b) => { const raw = Math.abs(Math.atan2(a[1] - p[1], a[0] - p[0]) - Math.atan2(b[1] - p[1], b[0] - p[0])); return (raw > Math.PI ? 2 * Math.PI - raw : raw) * 180 / Math.PI; };
+  for (let guard = 0; guard < 4 && v.length > 3; guard++) {
+    let cut = -1;
+    for (let i = 0; i < v.length; i++) {
+      const p = v[i], a = v[(i - 1 + v.length) % v.length], b = v[(i + 1) % v.length];
+      if (angAt(a, p, b) > 165 || Math.hypot(p[0] - a[0], p[1] - a[1]) < diag * 0.06) { cut = i; break; }
+    }
+    if (cut < 0) break;
+    v.splice(cut, 1);
+  }
+  if (v.length < 3 || v.length > 6) return null;
+  for (let i = 0; i < v.length; i++) {
+    const p = v[i], a = v[(i - 1 + v.length) % v.length], b = v[(i + 1) % v.length];
+    const l1 = Math.hypot(p[0] - a[0], p[1] - a[1]), l2 = Math.hypot(b[0] - p[0], b[1] - p[1]);
+    if (l1 < diag * 0.08 || l2 < diag * 0.08) return null;
+    const raw = Math.abs(Math.atan2(a[1] - p[1], a[0] - p[0]) - Math.atan2(b[1] - p[1], b[0] - p[0]));
+    const deg = (raw > Math.PI ? 2 * Math.PI - raw : raw) * 180 / Math.PI;
+    if (deg < 20 || deg > 160) return null;
+  }
+  return v;
 };
 
 /* ---------- shape paths ---------- */
@@ -270,6 +318,11 @@ WB.drawStroke = (ctx, o) => {
     } else if (!o.hl && pts.some(p => p[2] != null && p[2] !== 1)) {
       /* pen pressure: width follows pressure (0.5 = nominal width) */
       for (let i = 1; i < pts.length; i++) { const p = ((pts[i][2] == null ? 0.5 : pts[i][2]) + (pts[i - 1][2] == null ? 0.5 : pts[i - 1][2])) / 2; ctx.lineWidth = Math.max(0.25, o.w * (0.3 + 1.4 * p)); ctx.beginPath(); ctx.moveTo(pts[i - 1][0], pts[i - 1][1]); ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); }
+    } else if (o.snap) {
+      /* a shape recognised from ink: straight segments between the corners, no freehand smoothing */
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
     } else {
       ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
       for (let i = 1; i < pts.length - 1; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my); }
