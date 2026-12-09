@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New: ink recognition snaps more shapes. A triangle, diamond, pentagon or hexagon drawn with the pen now comes back as that shape, not only lines, rectangles and circles; a scribble or an open zigzag is left as drawn.
+- Fix: a recognised shape is drawn with straight edges. It used to keep the freehand smoothing, so a snapped triangle looked like a rounded blob. The README claimed triangles were recognised before they were; that is true now.
 - New: a protocol simulator (More > Protocol simulator). Select one or more connectors in the order the packet should travel, press Play, and a labelled dot moves along them, following glued ends and elbow routes. The panel sets the packet label, the speed (slow, normal, fast) and looping; the selection is cleared while the packet runs so the board stays readable.
 - Fix: step number badges sit just outside an object's corner, so they no longer cover the first line of a sticky note's text.
 - Fix: the selection bar's More menu now opens inside the window instead of off the top edge when the selection sits near the top of the board.
