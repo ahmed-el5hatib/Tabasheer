@@ -20,6 +20,7 @@ Current version: **1.3.3** (see CHANGELOG.md).
 | Text to diagram | Mermaid flowchart and sequence import with auto-layout, and board to text | `src/mermaid.js` |
 | Paper editor | Visual and LaTeX source panes, two-way sync, 15 templates, .tex/.bib/zip export, .tex import, optional TeX engine for PDF | `src/doc-core.js`, `src/doc-ui.js`, `texengine.js` |
 | Slides | Blue 16:9 frames on the board with a Frames panel (add, rename, reorder, jump to, delete, present), slideshow with pan-and-zoom, fade or cut transitions, arrow keys, numbered reveal-step badges on the board | `src/slides.js` |
+| Protocol simulator | More > Protocol simulator: a labelled packet travels along the connectors you select, in the order you select them, following glued ends and elbow routes, with speed, loop and label controls | `src/app.js`, `src/core.js` |
 | Teaching calculators | IPv4 subnetting, CPU scheduling Gantt charts, truth tables | `src/cs-tools.js` |
 
 ### Paper editor and the TeX engine
@@ -60,6 +61,7 @@ Original code and artwork unless listed in `NOTICE-ICONS.md` (fonts SIL OFL, Mat
 - Reactions (8 emoji) and comments that stay on the board
 - Bring to front, send to back, lock
 - Layers: More > Layers adds, renames, reorders, hides and locks layers. New objects go on the active layer, "Move selection" sends the selection to it, hidden layers stay out of the drawing and of every export, and a locked layer cannot be picked
+- Protocol simulator: More > Protocol simulator. Select one or more connectors in the order the packet should travel, press Play, and a labelled dot moves along them; set the label, the speed and looping in the panel
 
 **Selection and editing**
 - Click, marquee, and lasso selection

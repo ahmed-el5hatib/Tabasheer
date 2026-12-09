@@ -21,6 +21,20 @@ WB.elbowPts = (o) => { const x2 = o.x + o.w, y2 = o.y + o.h, v1 = o.a1 && (o.s1 
   if (v1 && !v2) return [[o.x, o.y], [o.x, y2], [x2, y2], [x2, y2]];
   const mx = o.x + o.w / 2; return [[o.x, o.y], [mx, o.y], [mx, y2], [x2, y2]]; };
 WB.elbowEnd = (o) => { const p = WB.elbowPts(o); let k = 2; while (k > 0 && Math.hypot(p[3][0] - p[k][0], p[3][1] - p[k][1]) < 1) k--; return [p[k][0], p[k][1], p[3][0], p[3][1]]; };
+/* Points along a connector, for the packet animation: WB.connAt(o, u) gives [x, y] at fraction u of its length. Elbow routes follow their 4-point polyline. */
+WB.connPts = (o) => (o.kind === 'elbow' ? WB.elbowPts(o) : [[o.x, o.y], [o.x + o.w, o.y + o.h]]);
+WB.connAt = (o, u) => {
+  const p = WB.connPts(o), seg = []; let total = 0;
+  for (let i = 1; i < p.length; i++) { const d = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); seg.push(d); total += d; }
+  if (total < 0.001) return [p[0][0], p[0][1]];
+  let want = Math.max(0, Math.min(1, u)) * total;
+  for (let i = 1; i < p.length; i++) {
+    const d = seg[i - 1];
+    if (want <= d || i === p.length - 1) { const k = d ? want / d : 0; return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k]; }
+    want -= d;
+  }
+  return [p[p.length - 1][0], p[p.length - 1][1]];
+};
 WB.EMOJIS = ['⭐', '❤️', '✅', '❌', '👍', '❓', '😊', '👏'];
 
 /* ---------- storage ---------- */

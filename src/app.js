@@ -623,12 +623,14 @@
       layers: svg('<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/>', 20, 20),
       group: svg('<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><rect x="7" y="7" width="5" height="5" rx="1"/><rect x="12.5" y="12" width="5" height="5" rx="1"/>', 20, 20),
       frames: svg('<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M7 9.5v5M12 9.5v5M17 9.5v5"/>', 20, 20),
+      packet: svg('<circle cx="4.5" cy="12" r="2.5"/><circle cx="19.5" cy="12" r="2.5"/><path d="M7.5 12h9"/><path d="M14 9l3 3-3 3"/>', 20, 20),
       ungroup: svg('<path d="M3 8V5a2 2 0 012-2h3"/><path d="M16 3h3a2 2 0 012 2v3"/><path d="M21 16v3a2 2 0 01-2 2h-3"/><path d="M8 21H5a2 2 0 01-2-2v-3"/><rect x="9" y="9" width="6" height="6" rx="1"/>', 20, 20)
     };
     it('Add template', 'Frames and reveal steps', () => { closeMenu(); framesPanel(); }, false, MO_IC.frames);
     it('Add template', 'Layers', () => { closeMenu(); layersPanel(); }, false, MO_IC.layers);
     it('Add template', 'Group selection (Ctrl+G)', () => groupSel(), false, MO_IC.group);
     it('Add template', 'Ungroup selection (Ctrl+Shift+G)', () => ungroupSel(), false, MO_IC.ungroup);
+    it('Add template', 'Protocol simulator (animated packets)', () => { closeMenu(); protoPanel(); }, false, MO_IC.packet);
     it('Add template', 'Templates', () => templatesModal());
     it('Add image', 'Images', () => $('#fileImage').click());
     it('Add template', 'Devices and IT symbols', () => devicesDialog());
@@ -740,6 +742,100 @@
     paint();
   }
   S.framesPanel = framesPanel;
+  /* ---------- protocol simulator: a labelled packet travels along the selected connectors ---------- */
+  function protoState() {
+    if (!S.proto) S.proto = { path: [], i: 0, u: 0, playing: false, label: 'DATA', speed: 140, loop: false, trail: [], raf: 0, last: 0, done: false };
+    return S.proto;
+  }
+  const protoObjs = () => protoState().path.map(id => (S.board.objs || []).find(o => o.id === id)).filter(Boolean);
+  const protoLen = (o) => { const pts = WB.connPts(o); let n = 0; for (let i = 1; i < pts.length; i++) n += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return n; };
+  function protoStatusText() {
+    const p = protoState(), n = protoObjs().length;
+    if (!n) return 'No connectors in the run yet.';
+    return n + (n === 1 ? ' connector' : ' connectors') + ' · packet ' + Math.min(n, p.i + 1) + ' of ' + n;
+  }
+  function protoRefresh() {
+    const st = $('#protoStatus'); if (st) { const t = protoStatusText(); if (st.textContent !== t) st.textContent = t; }
+    const b = $('#protoPlay'); if (b) { const t = protoState().playing ? 'Pause' : 'Play'; if (b.textContent !== t) b.textContent = t; }
+  }
+  function protoStop() { const p = protoState(); p.playing = false; if (p.raf) cancelAnimationFrame(p.raf); p.raf = 0; protoRefresh(); }
+  function protoTakeSelection() {
+    const p = protoState();
+    const lines = S.sel.filter(o => o.t === 'shape' && WB.LINES.includes(o.kind));
+    if (lines.length) { p.path = lines.map(o => o.id); p.i = 0; p.u = 0; p.trail = []; p.done = false; }
+    return lines.length;
+  }
+  function protoRestart() { const p = protoState(); p.i = 0; p.u = 0; p.trail = []; p.done = false; protoRefresh(); draw(); }
+  function protoPlay() {
+    const p = protoState();
+    if (p.playing) { protoStop(); draw(); return; }
+    protoTakeSelection();
+    if (!p.path.length) { toast('Select one or more connectors on the board first, in the order the packet should travel'); return; }
+    if (p.done) { p.i = 0; p.u = 0; p.trail = []; }
+    S.sel = []; S.selLasso = null; renderChrome(); /* a clean board while the packet runs */
+    p.done = false; p.playing = true; p.last = 0; protoRefresh(); draw();
+    p.raf = requestAnimationFrame(protoTick);
+  }
+  function protoTick(ts) {
+    const p = protoState(); if (!p.playing) return;
+    const objs = protoObjs(), o = objs[p.i];
+    if (!o) { protoStop(); draw(); return; }
+    const dt = Math.min(0.12, (ts - (p.last || ts)) / 1000); p.last = ts;
+    p.u += (p.speed * dt) / Math.max(1, protoLen(o));
+    const at = WB.connAt(o, Math.min(1, p.u));
+    p.trail.push(at); if (p.trail.length > 26) p.trail.shift();
+    if (p.u >= 1) {
+      p.i++; p.u = 0; p.trail = [];
+      if (p.i >= objs.length) {
+        if (p.loop) p.i = 0;
+        else { p.playing = false; p.done = true; p.raf = 0; protoRefresh(); draw(); return; }
+      }
+    }
+    draw(); protoRefresh(); p.raf = requestAnimationFrame(protoTick);
+  }
+  function drawPacket(ctx) {
+    const p = protoState(), objs = protoObjs(), o = objs[p.i];
+    if (!o || (!p.playing && !p.done)) return;
+    const v = S.board.view;
+    ctx.save();
+    const pts = WB.connPts(o);
+    ctx.strokeStyle = 'rgba(15,108,189,.30)'; ctx.lineWidth = 8 / v.z; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke();
+    for (let i = 0; i < p.trail.length; i++) { const a = (i + 1) / p.trail.length; ctx.globalAlpha = a * 0.45; ctx.fillStyle = '#0f6cbd'; ctx.beginPath(); ctx.arc(p.trail[i][0], p.trail[i][1], (5 * a) / v.z, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    const at = WB.connAt(o, Math.min(1, p.u));
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(at[0], at[1], 9 / v.z, 0, 7); ctx.fill();
+    ctx.fillStyle = '#0f6cbd'; ctx.beginPath(); ctx.arc(at[0], at[1], 6.5 / v.z, 0, 7); ctx.fill();
+    if (p.label) {
+      ctx.font = 'bold ' + (13 / v.z) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      const tw = ctx.measureText(p.label).width, bx = at[0], by = at[1] - 13 / v.z;
+      ctx.fillStyle = 'rgba(255,255,255,.94)'; ctx.beginPath(); ctx.roundRect(bx - tw / 2 - 6 / v.z, by - 17 / v.z, tw + 12 / v.z, 20 / v.z, 4 / v.z); ctx.fill();
+      ctx.fillStyle = '#0f6cbd'; ctx.fillText(p.label, bx, by - 1 / v.z);
+    }
+    ctx.restore();
+  }
+  function protoPanel() {
+    closeMenu();
+    const old = $('#protoPanel'); if (old) old.remove();
+    const p = protoState();
+    const panel = h('div', { class: 'layerspanel framespanel', id: 'protoPanel', onpointerdown: (e) => e.stopPropagation() });
+    const speedSel = h('select', { id: 'protoSpeed', style: 'height:28px;border:1px solid #d0d0d0;border-radius:4px;font:14px "Segoe UI",sans-serif', onchange: (e) => { p.speed = +e.target.value; } },
+      [[60, 'Slow'], [140, 'Normal'], [320, 'Fast']].map(([v, l]) => h('option', { value: String(v), selected: p.speed === v }, l)));
+    panel.append(
+      h('div', { class: 'lphead' }, h('span', null, 'Protocol simulator'),
+        h('button', { class: 'lpx', title: 'Close', 'aria-label': 'Close the protocol panel', html: IC.close, onclick: () => { protoStop(); panel.remove(); } })),
+      h('div', { class: 'lplist' }, h('div', { class: 'lpempty', id: 'protoHelp' }, 'Select one or more connectors (arrows, lines, elbow connectors) in the order the packet should travel, then press Play. Glued ends and elbow routes are followed.')),
+      h('div', { class: 'lprow', style: 'gap:8px;padding:6px 10px' }, h('span', { class: 'lpname' }, 'Packet label'),
+        h('input', { id: 'protoLabel', value: p.label, style: 'flex:1;min-width:0;height:28px;border:1px solid #d0d0d0;border-radius:4px;padding:0 8px;font:14px "Segoe UI",sans-serif', oninput: (e) => { p.label = e.target.value; draw(); } })),
+      h('div', { class: 'lprow', style: 'gap:8px;padding:6px 10px' }, h('span', { class: 'lpname' }, 'Speed'), speedSel,
+        h('label', { class: 'lpcheck', style: 'margin-left:auto' }, h('input', { type: 'checkbox', id: 'protoLoop', checked: p.loop, onchange: (e) => { p.loop = e.target.checked; } }), 'Loop')),
+      h('div', { class: 'lpfoot' },
+        h('button', { class: 'btn', id: 'protoPlay', onclick: () => protoPlay() }, p.playing ? 'Pause' : 'Play'),
+        h('button', { class: 'btn', id: 'protoRestart', onclick: () => protoRestart() }, 'Restart')),
+      h('div', { class: 'lpfoot' }, h('span', { class: 'lpcheck', id: 'protoStatus' }, protoStatusText())));
+    root.append(panel);
+  }
+  S.protoPanel = protoPanel; S.protoPlay = protoPlay; S.protoStop = protoStop; S.protoRestart = protoRestart; S.protoState = protoState;
   function moreItems() {
     return [{ text: 'Insert image…', icon: IC.img, fn: () => $('#fileImage').click() }, { text: 'Insert document (PDF)…', icon: IC.doc, fn: () => $('#fileDoc').click() }, '-', { text: 'Templates…', icon: IC.tmpl, fn: () => templatesModal() }]
       
@@ -1095,6 +1191,7 @@
       }
     }
     if (!S.show && S.board.frames && S.board.frames.length) { S.board.frames.forEach((f, i) => { ctx.save(); ctx.setLineDash([10 / v.z, 6 / v.z]); ctx.lineWidth = 2 / v.z; ctx.strokeStyle = '#2b6cb0'; ctx.strokeRect(f.x, f.y, f.w, f.h); ctx.setLineDash([]); ctx.fillStyle = '#2b6cb0'; ctx.font = (14 / v.z) + 'px sans-serif'; ctx.textBaseline = 'bottom'; ctx.fillText((i + 1) + '. ' + (f.name || ''), f.x, f.y - 4 / v.z); ctx.restore(); }); }
+    if (S.proto && S.proto.path && S.proto.path.length) drawPacket(ctx);
     if (S.live) WB.drawObj(ctx, S.live, draw);
     if (S.lassoPath && S.lassoPath.length > 1) { ctx.save(); ctx.setLineDash([6 / v.z, 5 / v.z]); ctx.strokeStyle = '#0f6cbd'; ctx.lineWidth = 1.5 / v.z; ctx.beginPath(); S.lassoPath.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.restore(); }
     if (S.tool !== 'erase') S.eraserAt = null;
