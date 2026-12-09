@@ -1575,6 +1575,16 @@
     const o = vert
       ? { id: WB.uid(), t: 'swimlane', kind: 'v', x: Math.round(c.x - 220), y: Math.round(c.y - 260), w: 200, h: 520, text: 'Lane ' + n, layer: S.board.activeLayer }
       : { id: WB.uid(), t: 'swimlane', kind: 'h', x: Math.round(c.x - 320), y: Math.round(c.y - 110), w: 640, h: 220, text: 'Lane ' + n, layer: S.board.activeLayer };
+    /* if something is selected, the lane is drawn around it instead of the middle of the view */
+    const picked = S.sel.filter(x => x.t !== 'swimlane' && !x.locked);
+    if (picked.length) {
+      const band = o.band || 30, pad = 24;
+      let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+      for (const k of picked) { const b = WB.bbox(k); x1 = Math.min(x1, b.x); y1 = Math.min(y1, b.y); x2 = Math.max(x2, b.x + b.w); y2 = Math.max(y2, b.y + b.h); }
+      if (vert) { o.x = Math.round(x1 - band - pad); o.y = Math.round(y1 - pad); }
+      else { o.x = Math.round(x1 - pad); o.y = Math.round(y1 - band - pad); }
+      o.w = Math.round(x2 - o.x + pad); o.h = Math.round(y2 - o.y + pad);
+    }
     S.board.objs.unshift(o); S.sel = [o]; commit(); renderChrome(); draw();
     return o;
   }
