@@ -1360,8 +1360,8 @@
   function alignSel(mode) {
     const os = S.sel.filter(o => !o.locked && !(o.t === 'shape' && WB.LINES.includes(o.kind) && (o.a1 || o.a2))); if (os.length < 2) return;
     const bs = os.map(o => ({ o, b: WB.bbox(o) })), x0 = Math.min(...bs.map(q => q.b.x)), x1 = Math.max(...bs.map(q => q.b.x + q.b.w)), y0 = Math.min(...bs.map(q => q.b.y)), y1 = Math.max(...bs.map(q => q.b.y + q.b.h));
-    if (mode === 'dh' || mode === 'dv') { if (os.length < 3) return; const h = mode === 'dh'; bs.sort((p, q) => h ? p.b.x - q.b.x : p.b.y - q.b.y); const tot = bs.reduce((s, q) => s + (h ? q.b.w : q.b.h), 0), gap = ((h ? x1 - x0 : y1 - y0) - tot) / (bs.length - 1); let p = h ? x0 : y0; for (const q of bs) { const d = p - (h ? q.b.x : q.b.y); WB.translate(q.o, h ? d : 0, h ? 0 : d); p += (h ? q.b.w : q.b.h) + gap; } }
-    else for (const q of bs) { const b = q.b; let dx = 0, dy = 0; if (mode === 'l') dx = x0 - b.x; if (mode === 'r') dx = x1 - b.x - b.w; if (mode === 'c') dx = (x0 + x1) / 2 - b.x - b.w / 2; if (mode === 't') dy = y0 - b.y; if (mode === 'b') dy = y1 - b.y - b.h; if (mode === 'm') dy = (y0 + y1) / 2 - b.y - b.h / 2; WB.translate(q.o, dx, dy); }
+    if (mode === 'dh' || mode === 'dv') { if (os.length < 3) return; const h = mode === 'dh'; bs.sort((p, q) => h ? p.b.x - q.b.x : p.b.y - q.b.y); const tot = bs.reduce((s, q) => s + (h ? q.b.w : q.b.h), 0), gap = ((h ? x1 - x0 : y1 - y0) - tot) / (bs.length - 1); let p = h ? x0 : y0; for (const q of bs) { const d = p - (h ? q.b.x : q.b.y); carry([q.o], h ? d : 0, h ? 0 : d, new Set(os)); p += (h ? q.b.w : q.b.h) + gap; } }
+    else for (const q of bs) { const b = q.b; let dx = 0, dy = 0; if (mode === 'l') dx = x0 - b.x; if (mode === 'r') dx = x1 - b.x - b.w; if (mode === 'c') dx = (x0 + x1) / 2 - b.x - b.w / 2; if (mode === 't') dy = y0 - b.y; if (mode === 'b') dy = y1 - b.y - b.h; if (mode === 'm') dy = (y0 + y1) / 2 - b.y - b.h / 2; carry([q.o], dx, dy, new Set(os)); }
     WB.relink(S.board.objs); commit(); draw(); selBar();
   }
   S.alignSel = alignSel;
@@ -1521,10 +1521,11 @@
     const b = WB.bbox(o);
     return S.board.objs.filter(x => x !== o && x.t !== 'swimlane' && !x.locked && (() => { const c = WB.bbox(x); return c.x + c.w / 2 >= b.x && c.x + c.w / 2 <= b.x + b.w && c.y + c.h / 2 >= b.y && c.y + c.h / 2 <= b.y + b.h; })());
   }
-  function carry(list, dx, dy) {
+  function carry(list, dx, dy, skip) {
     const done = new Set(), kids = [];
     for (const o of list) { if (!o || o.locked || done.has(o)) continue; done.add(o); if (o.t === 'swimlane') kids.push(...laneKids(o)); WB.translate(o, dx, dy); }
-    for (const c of kids) { if (done.has(c)) continue; done.add(c); WB.translate(c, dx, dy); }
+    /* skip: objects that are being placed in their own right in the same operation, so they are never moved twice */
+    for (const c of kids) { if (done.has(c) || (skip && skip.has(c))) continue; done.add(c); WB.translate(c, dx, dy); }
   }  /* Fit a lane around what sits inside it: the band stays clear of the content, with a little padding on every side. */
   function fitLane() {
     const lanes = S.sel.filter(o => o.t === 'swimlane' && !o.locked);
