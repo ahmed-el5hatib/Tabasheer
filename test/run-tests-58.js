@@ -61,6 +61,12 @@ const dpt=await pg.evaluate(()=>{const S=WB.app,o=S.board.objs.find(x=>x.id===wi
 await pg.mouse.move(dpt.x,dpt.y);await pg.mouse.down();await pg.mouse.move(dpt.x+40,dpt.y+20);await pg.mouse.up();await sleep(300);
 const g2=await pg.evaluate(()=>{const g=id=>Math.round(WB.app.board.objs.find(x=>x.id===id).x);return {l:g(window.__k.l),i:g(window.__k.i)};});
 ok(g2.l>g1.l+20&&g2.i>g1.i+20,'dragging the lane by its body carries the objects inside it ('+g1.l+'->'+g2.l+', '+g1.i+'->'+g2.i+')');
+// Ctrl+D on a lane copies the lane and what sits inside it
+await pg.evaluate(()=>{const S=WB.app;S.sel=[S.board.objs.find(o=>o.id===window.__k.l)];S.renderChrome();S.render();});
+await pg.keyboard.down('Control');await pg.keyboard.press('d');await pg.keyboard.up('Control');await sleep(300);
+const dup=await pg.evaluate(()=>({lanes:WB.app.board.objs.filter(o=>o.t==='swimlane'&&o.text==='Client side').length,inside:WB.app.board.objs.filter(o=>o.t==='shape'&&o.text==='in').length}));
+ok(dup.lanes===2&&dup.inside===2,'Ctrl+D on a lane copies the lane and the objects inside it ('+JSON.stringify(dup)+')');
+
 
 
 ok(errs.length===0,'no page errors '+errs.join(';'));
