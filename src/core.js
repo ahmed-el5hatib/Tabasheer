@@ -466,7 +466,7 @@ WB.drawObj = (ctx, o, redraw) => {
       if (vert) { ctx.moveTo(o.x + band, o.y); ctx.lineTo(o.x + band, o.y + o.h); } else { ctx.moveTo(o.x, o.y + band); ctx.lineTo(o.x + o.w, o.y + band); }
       ctx.stroke();
       if (o.text) {
-        ctx.fillStyle = o.color || '#201f1e';
+        ctx.fillStyle = o.color || (WB.isDark(o.headfill || '#e8f1fb') ? '#ffffff' : '#201f1e'); /* the title follows the band: dark band, light title */
         if (vert) {
           ctx.save(); ctx.translate(o.x + band / 2, o.y + o.h / 2); ctx.rotate(-Math.PI / 2);
           ctx.font = 'bold 14px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
