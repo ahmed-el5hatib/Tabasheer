@@ -636,6 +636,8 @@
     it('Add image', 'Images', () => $('#fileImage').click());
     it('Add template', 'Stickers', () => { closeMenu(); stickersPanel(); }, false, MO_IC.sticker);
     it('Add template', 'Turn ink into a shape', () => inkToShape());
+    it('Add template', 'Add swimlane', () => addSwimlane('h'));
+    it('Add template', 'Add vertical swimlane', () => addSwimlane('v'));
     it('Add template', 'Devices and IT symbols', () => devicesDialog());
     it('Add template', 'Diagram and protocol templates', () => diagramTemplates());
     it('Add template', 'Text to diagram (Mermaid)', () => textDiagramDialog());
@@ -1520,13 +1522,23 @@
     renderChrome(); draw();
   }
   S.inkToShape = inkToShape;
+  /* swimlanes: a lane is a normal object, so it saves, moves, resizes and exports like one */
+  function addSwimlane(kind) {
+    const c = center(), vert = kind === 'v', n = S.board.objs.filter(o => o.t === 'swimlane').length + 1;
+    const o = vert
+      ? { id: WB.uid(), t: 'swimlane', kind: 'v', x: Math.round(c.x - 220), y: Math.round(c.y - 260), w: 200, h: 520, text: 'Lane ' + n, layer: S.board.activeLayer }
+      : { id: WB.uid(), t: 'swimlane', kind: 'h', x: Math.round(c.x - 320), y: Math.round(c.y - 110), w: 640, h: 220, text: 'Lane ' + n, layer: S.board.activeLayer };
+    S.board.objs.unshift(o); S.sel = [o]; commit(); renderChrome(); draw();
+    return o;
+  }
+  S.addSwimlane = addSwimlane;
   S.convertToShape = convertToShape; S.sendBack = sendBack;
   function bringFront() { const set = new Set(S.sel); S.board.objs = S.board.objs.filter(o => !set.has(o)).concat(S.sel); commit(); draw(); }
   S.deleteSel = deleteSel; S.duplicate = duplicate; S.selBar = selBar;
 
   /* ---------- text editing ---------- */
   function editText(o) {
-    if (o.locked || !(o.t === 'note' || o.t === 'text' || o.t === 'comment' || o.t === 'shape' && !WB.LINES.includes(o.kind))) return;
+    if (o.locked || !(o.t === 'note' || o.t === 'text' || o.t === 'comment' || o.t === 'swimlane' || o.t === 'shape' && !WB.LINES.includes(o.kind))) return;
     finishEdit();
     S.editing = o; S.editOrig = o.text || ''; const v = S.board.view, b = WB.bbox(o);
     const ta = h('textarea', { class: 'inline', id: 'inlineEdit', spellcheck: 'false', placeholder: o.t === 'note' ? 'Add text' : o.t === 'text' ? 'Start typing' : '' }); ta.value = o.text || '';
@@ -1568,7 +1580,7 @@
       stage.append(card);
     } else stage.append(ta);
     ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); grow();
-    ta.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { finishEdit(); } if (e.key === 'Enter' && e.ctrlKey) finishEdit(); });
+    ta.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { finishEdit(); } if (e.key === 'Enter' && (e.ctrlKey || o.t === 'swimlane')) finishEdit(); }); /* a lane title is one line: Enter commits it */
     ta.addEventListener('input', () => { if (o.t === 'text') { o.text = ta.value; const ctx2 = ctx; ctx2.font = `${o.size}px ${WB.FONT}`; ta.style.height = (WB.wrap(ctx2, ta.value, (o.w || 400) - 24).length * o.size * 1.3 + 4) * v.z + 'px'; } });
     ta.addEventListener('blur', () => finishEdit());
     selBar(); draw();
