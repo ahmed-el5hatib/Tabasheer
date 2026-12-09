@@ -138,7 +138,10 @@
     const ctx = c.getContext('2d');
     if (!opts.transparent) WB.drawBackground(ctx, c.width, c.height, board, { x: (-b.x + pad) * s, y: (-b.y + pad) * s, z: s }); else if (opts.jpeg) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
     ctx.setTransform(s, 0, 0, s, (-b.x + pad) * s, (-b.y + pad) * s);
+    /* like WB.renderBoard: a raster export, a figure for a document or a slideshow frame uses the board's real colours */
+    const laneBody0 = WB.laneBody; WB.laneBody = '#ffffff';
     for (const o of objs) WB.drawObj(ctx, o);
+    WB.laneBody = laneBody0;
     c.scaleUsed = s; return c;
   };
 })(window.WB);
