@@ -1,0 +1,44 @@
+// A copy of a stage keeps the connectors that join its parts.
+const puppeteer=require(process.env.PUPPETEER_CORE||'/tmp/pt/node_modules/puppeteer-core'),serve=require('./serve.js'),fs=require('fs');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));let pass=0,fail=0;const ok=(c,m)=>{if(c){pass++;console.log('PASS '+m)}else{fail++;console.log('FAIL '+m)}};
+(async()=>{const srv=await serve(8200+Math.floor(Math.random()*90));
+const br=await puppeteer.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--user-data-dir='+fs.mkdtempSync('/tmp/pq-')]});
+const pg=await br.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+await pg.setViewport({width:1280,height:800});
+await pg.goto('http://127.0.0.1:'+srv.address().port+'/');await pg.waitForSelector('body[data-ready]');await pg.click('#newBoard');await pg.waitForSelector('#board');await sleep(400);
+const ids=await pg.evaluate(()=>{const S=WB.app,b=S.board;
+  S.addSwimlane('h');const L=b.objs[b.objs.length-1];L.text='Stage';L.x=180;L.y=150;L.w=560;L.h=230;
+  const A={id:WB.uid(),t:'shape',kind:'rect',x:220,y:270,w:140,h:60,fill:'#cfe6fb',text:'A',layer:b.activeLayer};
+  const B={id:WB.uid(),t:'shape',kind:'rect',x:420,y:270,w:140,h:60,fill:'#cfe6fb',text:'B',layer:b.activeLayer};
+  const C={id:WB.uid(),t:'shape',kind:'line',x:0,y:0,w:0,h:0,a1:L.id,s1:2,f1:0.35,a2:B.id,s2:0,layer:b.activeLayer};
+  b.objs.push(A,B,C);S.sel=[];S.commit();S.renderChrome();S.render();
+  return {lane:L.id,a:A.id,b:B.id,conn:C.id};});
+await sleep(200);
+// 1) duplicate the lane: the copy brings its boxes and the connector, relinked to the copies
+await pg.evaluate((ids)=>{const S=WB.app;S.sel=[S.board.objs.find(o=>o.id===ids.lane)];S.renderChrome();S.render();},ids);
+await sleep(200);
+await pg.keyboard.down('Control');await pg.keyboard.press('d');await pg.keyboard.up('Control');await sleep(350);
+const dup=await pg.evaluate((ids)=>{const b=WB.app.board;
+  const lanes=b.objs.filter(o=>o.t==='swimlane'),conns=b.objs.filter(o=>o.t==='shape'&&WB.LINES.includes(o.kind));
+  const nl=lanes.find(o=>o.id!==ids.lane),nc=conns.find(o=>o.id!==ids.conn);
+  const nb=b.objs.find(o=>o.t==='shape'&&o.text==='B'&&o.id!==ids.b);
+  return {lanes:lanes.length,conns:conns.length,nl:nl&&nl.id,nc:nc&&{a1:nc.a1,a2:nc.a2,s1:nc.s1,f1:nc.f1,s2:nc.s2},nb:nb&&nb.id};},ids);
+ok(dup.lanes===2&&dup.conns===2,'duplicating the stage copies the connector ('+dup.conns+' connectors)');
+ok(dup.nc&&dup.nc.a1===dup.nl,'the copied connector ends on the copied lane, not the original');
+ok(dup.nc&&dup.nc.a2===dup.nb,'the copied connector ends on the copied box');
+ok(dup.nc&&dup.nc.s1===2&&Math.abs(dup.nc.f1-0.35)<1e-9,'the copied connector keeps its site and point along the lane edge ('+JSON.stringify(dup.nc)+')');
+// 2) undo back to one stage, then copy and paste a box with its connector: the end outside the copy is dropped
+await pg.keyboard.down('Control');await pg.keyboard.press('z');await pg.keyboard.up('Control');await sleep(350);
+await pg.evaluate((ids)=>{const S=WB.app;S.sel=[S.board.objs.find(o=>o.id===ids.b),S.board.objs.find(o=>o.id===ids.conn)];S.renderChrome();S.render();},ids);
+await sleep(200);
+await pg.keyboard.down('Control');await pg.keyboard.press('c');await pg.keyboard.up('Control');await sleep(200);
+await pg.keyboard.down('Control');await pg.keyboard.press('v');await pg.keyboard.up('Control');await sleep(350);
+const pasted=await pg.evaluate((ids)=>{const b=WB.app.board,conns=b.objs.filter(o=>o.t==='shape'&&WB.LINES.includes(o.kind));
+  const nc=conns.find(o=>o.id!==ids.conn);const nb=b.objs.find(o=>o.t==='shape'&&o.text==='B'&&o.id!==ids.b);
+  return {conns:conns.length,nc:nc&&{a1:nc.a1,a2:nc.a2,s1:nc.s1,f1:nc.f1},nb:nb&&nb.id};},ids);
+ok(pasted.conns===2,'pasting a box with its connector makes a second connector ('+pasted.conns+')');
+ok(pasted.nc&&pasted.nc.a2===pasted.nb,'the pasted connector ends on the pasted box');
+ok(pasted.nc&&!pasted.nc.a1&&pasted.nc.s1===undefined&&pasted.nc.f1===undefined,'the end that pointed outside the copy is dropped, with its site and edge point ('+JSON.stringify(pasted.nc)+')');
+ok(errs.length===0,'no page errors '+errs.join(';'));
+console.log('\n'+pass+' passed, '+fail+' failed');
+await br.close();srv.close();process.exit(fail?1:0);})();

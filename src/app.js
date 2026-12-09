@@ -1547,11 +1547,20 @@
     commit(); renderChrome(); draw(); toast('Fitted ' + n + (n === 1 ? ' lane' : ' lanes') + ' to the contents');
   }
 
+  /* a copy of a set of objects keeps the connectors that join them, and loses only the ends that pointed outside the set */
+  function relinkCopy(src, cp) {
+    const idm = new Map(); src.forEach((o, i) => { if (o.id && cp[i]) idm.set(o.id, cp[i].id); });
+    for (const o of cp) {
+      if (o.a1) { if (idm.has(o.a1)) o.a1 = idm.get(o.a1); else { delete o.a1; delete o.s1; delete o.f1; } }
+      if (o.a2) { if (idm.has(o.a2)) o.a2 = idm.get(o.a2); else { delete o.a2; delete o.s2; delete o.f2; } }
+    }
+  }
   function duplicate() {
     /* a copied lane brings copies of what sits inside it, so a stage can be reused whole; anything selected in its own right is copied once */
     const src = []; const seen = new Set();
     for (const o of S.sel) { if (o.locked || seen.has(o)) continue; seen.add(o); src.push(o); if (o.t === 'swimlane') for (const c of laneKids(o)) { if (!seen.has(c)) { seen.add(c); src.push(c); } } }
-    const cp = src.map(o => { const c = JSON.parse(JSON.stringify(o)); c.id = WB.uid(); delete c.a1; delete c.a2; WB.translate(c, 24, 24); return c; });
+    const cp = src.map(o => { const c = JSON.parse(JSON.stringify(o)); c.id = WB.uid(); WB.translate(c, 24, 24); return c; });
+    relinkCopy(src, cp);
     if (!cp.length) return; S.board.objs.push(...cp); S.sel = cp; commit(); renderChrome(); draw();
   }
   function sendBack() { if (!S.sel.length) return; const set = new Set(S.sel); S.board.objs = S.sel.concat(S.board.objs.filter(o => !set.has(o))); commit(); draw(); }
@@ -1752,7 +1761,7 @@
       e.preventDefault(); if (e.ctrlKey) return; if (tchLock || performance.now() - tchEnd < 500) return; /* no long-press menu during or right after a multi-finger gesture */
       const r = canvas.getBoundingClientRect(), p = toWorld(e.clientX - r.left, e.clientY - r.top), o = hitTop(p.x, p.y);
       if (!o) { if (S.tool !== 'select') return; if (S.sel.length) { S.sel = []; selBar(); draw(); } const pa = S.clip && S.clip.length;
-        popMenu({ getBoundingClientRect: () => ({ top: e.clientY, bottom: e.clientY, left: e.clientX, right: e.clientX }) }, [{ text: 'Paste', dis: !pa, fn: () => { const cp = JSON.parse(JSON.stringify(S.clip)); cp.forEach(x => { x.id = WB.uid(); delete x.a1; delete x.a2; x.layer = S.board.activeLayer; }); S.board.objs.push(...cp); S.sel = cp; commit(); renderChrome(); draw(); } }, { text: 'Select all', fn: () => { S.sel = WB.layerOrder(S.board).filter(o => !WB.layerLocked(S.board, o)); renderChrome(); draw(); } }]); return; }
+        popMenu({ getBoundingClientRect: () => ({ top: e.clientY, bottom: e.clientY, left: e.clientX, right: e.clientX }) }, [{ text: 'Paste', dis: !pa, fn: () => { const cp = JSON.parse(JSON.stringify(S.clip)); cp.forEach(x => { x.id = WB.uid(); x.layer = S.board.activeLayer; }); relinkCopy(S.clip, cp); S.board.objs.push(...cp); S.sel = cp; commit(); renderChrome(); draw(); } }, { text: 'Select all', fn: () => { S.sel = WB.layerOrder(S.board).filter(o => !WB.layerLocked(S.board, o)); renderChrome(); draw(); } }]); return; }
       if (!S.sel.includes(o)) { S.sel = [o]; renderChrome(); draw(); }
       const lk = S.sel.every(x => x.locked), one = S.sel.length === 1, txt = one && ['note', 'text', 'comment', 'shape'].includes(o.t) && !WB.LINES.includes(o.kind);
       popMenu({ getBoundingClientRect: () => ({ top: e.clientY, bottom: e.clientY, left: e.clientX, right: e.clientX }) }, [
@@ -2114,7 +2123,7 @@
     else if (ctrl && k === ']') { bringFront(); e.preventDefault(); }
     else if (ctrl && k === '[') { sendBack(); e.preventDefault(); }
     else if (ctrl && k === 'c') { S.clip = JSON.parse(JSON.stringify(S.sel)); }
-    else if (ctrl && k === 'v') { if (S.clip.length) { const cp = JSON.parse(JSON.stringify(S.clip)); cp.forEach(o => { o.id = WB.uid(); delete o.a1; delete o.a2; o.layer = S.board.activeLayer; WB.translate(o, 30, 30); }); S.board.objs.push(...cp); S.sel = cp; S.clip = JSON.parse(JSON.stringify(cp)); commit(); renderChrome(); draw(); } }
+    else if (ctrl && k === 'v') { if (S.clip.length) { const cp = JSON.parse(JSON.stringify(S.clip)); cp.forEach(o => { o.id = WB.uid(); o.layer = S.board.activeLayer; WB.translate(o, 30, 30); }); relinkCopy(S.clip, cp); S.board.objs.push(...cp); S.sel = cp; S.clip = JSON.parse(JSON.stringify(cp)); commit(); renderChrome(); draw(); } }
     else if (ctrl && (k === '=' || k === '+')) { zoomBy(1.25); e.preventDefault(); }
     else if (ctrl && k === '-') { zoomBy(1 / 1.25); e.preventDefault(); }
     else if (ctrl && k === '0') { S.board.view.z = 1; draw(); e.preventDefault(); }
