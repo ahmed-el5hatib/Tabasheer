@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New: Ctrl+1 fits the board to the window, Ctrl+2 goes back to 100%, and F5 starts the slideshow without opening a menu. All three are listed in Help > keyboard shortcuts.
 - New: stickers. More > Stickers opens a picker with 17 stickers in three groups (marks and feedback, teaching characters, fun). Click one to drop it on the board; it is a normal object, so it moves, resizes, copies, saves with the board and exports as vector shapes in SVG and PDF. The teacher, student, book, pencil and bulb cover the teaching boards.
 - New: Ctrl+] brings the selection to the front and Ctrl+[ sends it to the back, the same as the right-click menu, without leaving the keyboard. Listed in Help > keyboard shortcuts.
 - New: ink recognition snaps more shapes. A triangle, diamond, pentagon or hexagon drawn with the pen now comes back as that shape, not only lines, rectangles and circles; a scribble or an open zigzag is left as drawn.

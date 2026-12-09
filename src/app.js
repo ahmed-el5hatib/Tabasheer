@@ -345,7 +345,7 @@
     root.append(bg);
   }
   function helpModal() {
-    const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Rotate ruler', 'Mouse wheel over the ruler'], ['Edit text', 'Double-click or Enter']];
+    const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Rotate ruler', 'Mouse wheel over the ruler'], ['Edit text', 'Double-click or Enter']];
     infoModal('Help: keyboard shortcuts', h('table', null, rows.map(r => h('tr', null, h('td', null, r[0]), h('td', null, r[1])))));
   }
   function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.3 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
@@ -2008,6 +2008,9 @@
     else if (ctrl && (k === '=' || k === '+')) { zoomBy(1.25); e.preventDefault(); }
     else if (ctrl && k === '-') { zoomBy(1 / 1.25); e.preventDefault(); }
     else if (ctrl && k === '0') { S.board.view.z = 1; draw(); e.preventDefault(); }
+    else if (ctrl && k === '1') { fitView(); e.preventDefault(); }
+    else if (ctrl && k === '2') { const c = center(); S.board.view.z = 1; S.board.view.x = W / 2 - c.x; S.board.view.y = H / 2 - c.y; draw(); e.preventDefault(); }
+    else if (k === 'f5') { slideshow('pan'); e.preventDefault(); }
     else if (ctrl && k.startsWith('arrow')) { const d = 60; const v = S.board.view; if (k === 'arrowleft') v.x += d; if (k === 'arrowright') v.x -= d; if (k === 'arrowup') v.y += d; if (k === 'arrowdown') v.y -= d; draw(); e.preventDefault(); }
     else if (k === 'delete' || k === 'backspace') { deleteSel(); e.preventDefault(); }
     else if (k === 'escape') { const md = document.querySelector('.modal-bg'); if (openMenuEl || $('#popover')) closeMenu(); else if (md) md.remove(); else if (S.popup !== null && S.popup !== undefined && document.querySelector('.inkpop')) closePopup(); else if (S.pending) { S.pending = null; renderChrome(); } else if (S.flyout) { S.flyout = null; renderChrome(); } else { S.sel = []; setTool('select'); } }
