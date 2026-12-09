@@ -345,7 +345,7 @@
     root.append(bg);
   }
   function helpModal() {
-    const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Rotate ruler', 'Mouse wheel over the ruler'], ['Edit text', 'Double-click or Enter']];
+    const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%, Ctrl + 3 zoom to selection'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Rotate ruler', 'Mouse wheel over the ruler'], ['Edit text', 'Double-click or Enter']];
     infoModal('Help: keyboard shortcuts', h('table', null, rows.map(r => h('tr', null, h('td', null, r[0]), h('td', null, r[1])))));
   }
   function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.3 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
@@ -1186,6 +1186,15 @@
     const m = 80, z = Math.max(0.1, Math.min(2, Math.min((W - 2 * m - 30) / (x1 - x0), (H - 2 * m) / (y1 - y0))));
     S.board.view = { z, x: (W + 30) / 2 - (x0 + x1) / 2 * z, y: H / 2 - (y0 + y1) / 2 * z }; touch(); draw();
   }
+  /* zoom to what is selected, the way fitView does for the whole board */
+  function zoomToSelection() {
+    if (!S.sel.length) { fitView(); return; }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const o of S.sel) { const b = WB.bbox(o); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); }
+    const m = 60, z = Math.max(0.1, Math.min(3, Math.min((W - 2 * m) / Math.max(1, x1 - x0), (H - 2 * m) / Math.max(1, y1 - y0))));
+    S.board.view = { z, x: W / 2 - (x0 + x1) / 2 * z, y: H / 2 - (y0 + y1) / 2 * z }; touch(); draw();
+  }
+  S.zoomToSelection = zoomToSelection;
   S.fitView = fitView; S.zoomAt = zoomAt;
   const toWorld = (sx, sy) => ({ x: (sx - S.board.view.x) / S.board.view.z, y: (sy - S.board.view.y) / S.board.view.z });
 
@@ -2028,6 +2037,7 @@
     else if (ctrl && k === '-') { zoomBy(1 / 1.25); e.preventDefault(); }
     else if (ctrl && k === '0') { S.board.view.z = 1; draw(); e.preventDefault(); }
     else if (ctrl && k === '1') { fitView(); e.preventDefault(); }
+    else if (ctrl && k === '3') { zoomToSelection(); e.preventDefault(); }
     else if (ctrl && k === '2') { const c = center(); S.board.view.z = 1; S.board.view.x = W / 2 - c.x; S.board.view.y = H / 2 - c.y; draw(); e.preventDefault(); }
     else if (k === 'f5') { slideshow('pan'); e.preventDefault(); }
     else if (ctrl && k.startsWith('arrow')) { const d = 60; const v = S.board.view; if (k === 'arrowleft') v.x += d; if (k === 'arrowright') v.x -= d; if (k === 'arrowup') v.y += d; if (k === 'arrowdown') v.y -= d; draw(); e.preventDefault(); }
