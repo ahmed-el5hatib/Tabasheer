@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New: More > Fit lane to contents (also on the lane's right-click menu) shrinks or grows a lane to hold the objects inside it, with the title band kept clear of them and a little padding on every side, so a lane drawn first and filled later ends up the right size.
 - Fix: a long lane title shrinks to the width of its band instead of running out of the lane, on screen and in the SVG and PDF exports (the exporter now honours the same text width the canvas uses).
 - Fix: the Colours popup opens on the roomier side of the selection bar and scrolls inside the window, so its third row (the lane title band) is reachable on a short window.
 - New: a connector can end on a lane. Dropping a connector in the empty part of a lane attaches it to the nearest lane edge, so a link into a stage lands on the stage border and follows the lane when the lane moves; a connector dropped on a box inside the lane still attaches to the box.

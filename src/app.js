@@ -630,6 +630,7 @@
     it('Add template', 'Frames and reveal steps', () => { closeMenu(); framesPanel(); }, false, MO_IC.frames);
     it('Add template', 'Layers', () => { closeMenu(); layersPanel(); }, false, MO_IC.layers);
     it('Add template', 'Group selection (Ctrl+G)', () => groupSel(), false, MO_IC.group);
+    it('Add template', 'Fit lane to contents', () => fitLane(), !S.sel.some(o => o.t === 'swimlane'), MO_IC.group);
     it('Add template', 'Ungroup selection (Ctrl+Shift+G)', () => ungroupSel(), false, MO_IC.ungroup);
     it('Add template', 'Protocol simulator (animated packets)', () => { closeMenu(); protoPanel(); }, false, MO_IC.packet);
     it('Add template', 'Templates', () => templatesModal());
@@ -1523,7 +1524,25 @@
     const done = new Set(), kids = [];
     for (const o of list) { if (!o || o.locked || done.has(o)) continue; done.add(o); if (o.t === 'swimlane') kids.push(...laneKids(o)); WB.translate(o, dx, dy); }
     for (const c of kids) { if (done.has(c)) continue; done.add(c); WB.translate(c, dx, dy); }
+  }  /* Fit a lane around what sits inside it: the band stays clear of the content, with a little padding on every side. */
+  function fitLane() {
+    const lanes = S.sel.filter(o => o.t === 'swimlane' && !o.locked);
+    if (!lanes.length) { toast('Select a lane to fit it'); return; }
+    let n = 0;
+    for (const l of lanes) {
+      const kids = laneKids(l); if (!kids.length) continue;
+      const band = l.band || 30, pad = 24;
+      let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+      for (const k of kids) { const b = WB.bbox(k); x1 = Math.min(x1, b.x); y1 = Math.min(y1, b.y); x2 = Math.max(x2, b.x + b.w); y2 = Math.max(y2, b.y + b.h); }
+      if (l.kind === 'v') { l.x = x1 - band - pad; l.y = y1 - pad; }
+      else { l.x = x1 - pad; l.y = y1 - band - pad; }
+      l.w = x2 - l.x + pad; l.h = y2 - l.y + pad;
+      n++;
+    }
+    if (!n) { toast('Nothing inside the lane to fit'); return; }
+    commit(); renderChrome(); draw(); toast('Fitted ' + n + (n === 1 ? ' lane' : ' lanes') + ' to the contents');
   }
+
   function duplicate() {
     /* a copied lane brings copies of what sits inside it, so a stage can be reused whole; anything selected in its own right is copied once */
     const src = []; const seen = new Set();
@@ -1718,6 +1737,7 @@
         { text: 'Duplicate', dis: lk, fn: duplicate },
         { text: 'Group', dis: S.sel.length < 2, fn: groupSel },
         { text: 'Ungroup', dis: !S.sel.some(x => x.g), fn: ungroupSel },
+        { text: 'Fit lane to contents', dis: !S.sel.some(x => x.t === 'swimlane'), fn: fitLane },
         '-',
         { text: 'Bring to front', dis: lk, fn: bringFront },
         { text: 'Send to back', dis: lk, fn: sendBack },
