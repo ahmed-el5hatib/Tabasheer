@@ -145,7 +145,7 @@ WB.expandGroups = function (b, list) { const out = list.slice(); for (const o of
 /* ---------- board file validation ---------- */
 /* A board opened from a .whiteboard.json file is untrusted input. This keeps only known object types, finite numbers, and
    image sources that are data:image/ URLs, caps sizes, and returns a clean board (or throws). It does not change valid boards. */
-WB.OBJ_TYPES = ['stroke', 'shape', 'note', 'text', 'image', 'react', 'comment', 'doc'];
+WB.OBJ_TYPES = ['stroke', 'shape', 'note', 'text', 'image', 'react', 'comment', 'doc', 'sticker', 'swimlane'];
 WB.sanitizeBoard = (b) => {
   if (!b || typeof b !== 'object' || !Array.isArray(b.objs)) throw new Error('not a board file');
   if (b.objs.length > 20000) throw new Error('board has too many objects');
@@ -160,7 +160,13 @@ WB.sanitizeBoard = (b) => {
     if (o.t === 'image') { if (typeof o.src !== 'string' || !/^data:image\/(png|jpeg|gif|webp|bmp|svg\+xml);/i.test(o.src)) continue; }
     for (const k of ['text', 'name', 'alt']) if (k in o) c[k] = str(o[k], 100000);
     for (const k of ['g', 'layer']) { if (typeof o[k] === 'string' && o[k]) c[k] = o[k].slice(0, 64); else delete c[k]; }
-    if ('color' in o) c.color = str(o.color, 64);
+    for (const k of ['color', 'fill', 'headfill', 'stroke']) { if (k in o) c[k] = str(o[k], 64); else delete c[k]; }
+    if (o.t === 'sticker') { c.char = typeof o.char === 'number' && isFinite(o.char) ? o.char : str(o.char, 32); if ('alpha' in o) c.alpha = Math.max(0, Math.min(100, num(o.alpha, 100))); }
+    if (o.t === 'swimlane') { c.kind = o.kind === 'v' ? 'v' : 'h'; if ('band' in o) c.band = Math.max(6, Math.min(400, num(o.band, 30))); }
+    /* a connector keeps the objects it ends on and, on a lane edge, the point along that edge */
+    for (const k of ['a1', 'a2']) { if (typeof o[k] === 'string' && o[k] && o[k].length <= 64) c[k] = o[k]; else delete c[k]; }
+    for (const k of ['s1', 's2']) { const n = num(o[k], NaN); if (n === 0 || n === 1 || n === 2 || n === 3) c[k] = n; else delete c[k]; }
+    for (const k of ['f1', 'f2']) { const n = num(o[k], NaN); if (isFinite(n)) c[k] = Math.max(0.04, Math.min(0.96, n)); else delete c[k]; }
     c.id = typeof o.id === 'string' && o.id.length <= 64 ? o.id : WB.uid();
     objs.push(c);
   }
