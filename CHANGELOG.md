@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix: step number badges sit just outside an object's corner, so they no longer cover the first line of a sticky note's text.
+- Fix: the selection bar's More menu now opens inside the window instead of off the top edge when the selection sits near the top of the board.
+- Fix: "Send feedback" in Settings has an icon like every other row.
+- New: Group and Ungroup in the selection bar's More menu, for shapes and for notes.
 - New: a Frames and reveal steps panel (More > Frames and reveal steps). Add a slide frame, rename it, reorder it, click a frame to fly the view to it, delete it, or start the slideshow from the panel.
 - New: reveal steps show as numbered badges on the board, so the click order is visible while editing; a "Show step numbers" switch in the same panel turns them off.
 - New: the board gallery has a heading and a board count, so it reads as a page instead of a loose row of tiles.
