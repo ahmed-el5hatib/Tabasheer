@@ -419,3 +419,9 @@ html[dir="rtl"] canvas { direction: ltr; }
 .layerspanel .lpfoot { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line-soft); }
 .layerspanel .lpfoot .btn { flex: 1; min-width: 0; height: 30px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .layerspanel .lpfoot .btn:disabled { opacity: .45; cursor: default; }
+
+/* frames panel (More > Frames and reveal steps) */
+.framespanel { width: 296px; }
+.layerspanel .lpnum { width: 18px; text-align: center; color: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.layerspanel .lpempty { padding: 10px 10px 12px; color: var(--text-2); font-size: 12px; line-height: 16px; }
+.layerspanel .lpcheck { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text); cursor: pointer; }
