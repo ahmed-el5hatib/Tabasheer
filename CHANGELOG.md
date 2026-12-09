@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: renaming a vertical lane turns the editor with the band. Double-clicking a vertical lane used to open an upright text box lying across the top of the lane; it now sits inside the band strip and reads the same way the title does.
 - Fix: align and distribute keep a lane together with the objects inside it. Aligning or distributing lanes used to slide the lane boxes across their contents; the objects now travel with their lane, and an object selected alongside its lane is still placed once.
 - Fix: a lane title follows its band colour, so a dark band gets a light title instead of unreadable dark-on-dark; an explicit title colour still wins.
 - Fix: Help > keyboard shortcuts now lists Group and Ungroup, tidy ink and ink into a shape, and nudging with the arrow keys; they worked but were not written down anywhere.

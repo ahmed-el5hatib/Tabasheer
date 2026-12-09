@@ -1590,6 +1590,16 @@
     S.editing = o; S.editOrig = o.text || ''; const v = S.board.view, b = WB.bbox(o);
     const ta = h('textarea', { class: 'inline', id: 'inlineEdit', spellcheck: 'false', placeholder: o.t === 'note' ? 'Add text' : o.t === 'text' ? 'Start typing' : '' }); ta.value = o.text || '';
     const place = () => {
+      /* a vertical lane's title runs up the band, so its editor is turned to match and sits inside the band strip */
+      if (o.t === 'swimlane' && o.kind === 'v') {
+        const band = o.band || 30, bw = Math.max(60, (o.h - 16) * v.z), bh = Math.max(18, band * v.z * 0.92);
+        const cx = (o.x + band / 2) * v.z + v.x, cy = (o.y + o.h / 2) * v.z + v.y;
+        ta.style.left = (cx - bw / 2) + 'px'; ta.style.top = (cy - bh / 2) + 'px'; ta.style.width = bw + 'px'; ta.style.height = bh + 'px';
+        ta.style.transformOrigin = 'center'; ta.style.transform = 'rotate(-90deg)'; ta.style.textAlign = 'center';
+        ta.style.fontSize = (14 * v.z) + 'px'; ta.style.lineHeight = '1.2'; ta.style.fontWeight = '700'; ta.style.color = o.color || (WB.isDark(o.headfill || '#e8f1fb') ? '#ffffff' : '#201f1e');
+        ta.style.background = o.headfill || '#e8f1fb'; ta.dir = 'auto'; ta.style.outline = 'none';
+        return;
+      }
       const pad = o.t === 'note' ? 12 : o.t === 'shape' ? 8 : 0, padY = o.t === 'text' ? 15 : pad, padX = o.t === 'text' ? 12 : pad, fs = (o.t === 'text' ? o.size : o.t === 'note' ? (o.fs || 28) : 18);
       ta.style.left = ((b.x + padX + (o.t === 'comment' ? 42 : 0)) * v.z + v.x) + 'px'; ta.style.top = ((b.y + padY) * v.z + v.y) + 'px'; ta.style.width = ((o.t === 'text' ? (o.w || 400) - 24 : o.t === 'comment' ? 200 : b.w - 2 * pad) * v.z) + 'px';
       ta.style.overflow = 'visible'; /* never clip tall glyphs (Arabic fallback fonts are taller than the line box); the box still grows with the text */ ta.style.height = Math.max(fs * 1.7 * v.z, (o.t === 'text' || o.t === 'comment' ? 0 : (b.h - 2 * pad) * v.z)) + 'px'; ta.style.fontSize = (fs * v.z) + 'px'; ta.style.lineHeight = '1.3';
