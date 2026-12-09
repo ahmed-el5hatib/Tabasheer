@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: a lane still reads as a box in the dark and chalkboard themes. Those themes invert the canvas, so the lane's white body turned black and only the band and outline showed; the body is now a touch off-white there, which inverts to a step above the dark canvas. An explicit lane fill is untouched, and the light theme is unchanged.
 - New: adding a lane with objects selected draws the lane around them, band clear of the selection, instead of dropping a default lane in the middle of the view. Nothing selected still gives the default 640x220 lane.
 - Fix: renaming a vertical lane turns the editor with the band. Double-clicking a vertical lane used to open an upright text box lying across the top of the lane; it now sits inside the band strip and reads the same way the title does.
 - Fix: align and distribute keep a lane together with the objects inside it. Aligning or distributing lanes used to slide the lane boxes across their contents; the objects now travel with their lane, and an object selected alongside its lane is still placed once.

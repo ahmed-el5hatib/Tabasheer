@@ -458,7 +458,7 @@ WB.drawObj = (ctx, o, redraw) => {
       /* a lane for a swimlane flowchart: an outlined box with a title band along its top (horizontal) or its left (vertical) */
       const vert = o.kind === 'v', band = o.band || 30;
       ctx.save();
-      ctx.fillStyle = o.fill || '#ffffff'; ctx.fillRect(o.x, o.y, o.w, o.h);
+      ctx.fillStyle = o.fill || WB.laneBody || '#ffffff'; ctx.fillRect(o.x, o.y, o.w, o.h);
       ctx.fillStyle = o.headfill || '#e8f1fb';
       if (vert) ctx.fillRect(o.x, o.y, band, o.h); else ctx.fillRect(o.x, o.y, o.w, band);
       ctx.strokeStyle = o.stroke || '#b9b7b4'; ctx.lineWidth = 1.5; ctx.strokeRect(o.x, o.y, o.w, o.h);
@@ -565,6 +565,8 @@ WB.drawBackground = (ctx, W, H, board, v) => {
   ctx.stroke();
 };
 WB.isDark = (c) => { const n = parseInt((c || '#fff').slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) < 110; };
+/* one visible step above a dark canvas, so a container (a swimlane) still reads as a box on a black board */
+WB.stepUp = (c, amt) => { const n = parseInt((c || '#000').slice(1), 16), a = amt == null ? 22 : amt, up = (v) => Math.min(255, v + a); const h = (v) => ('0' + v.toString(16)).slice(-2); return '#' + h(up((n >> 16) & 255)) + h(up((n >> 8) & 255)) + h(up(n & 255)); };
 
 /* font family stack for a text style key; Dune Rise has Latin letters, digits and basic punctuation only, other scripts (Arabic) fall back to the normal UI font */
 WB.FONTPACK = [['Times (Tinos)', 0], ['Arial (Arimo)', 0], ['STIX Two Text', 0], ['Computer Modern', 0], ['Cairo', 1], ['Tajawal', 1], ['Amiri', 1], ['Almarai', 1], ['IBM Plex Sans Arabic', 1], ['Noto Naskh Arabic', 1], ['Noto Kufi Arabic', 1], ['Lateef', 1], ['Reem Kufi', 1], ['Harmattan', 1], ['Scheherazade New', 1], ['Inter', 0], ['Roboto', 0], ['Open Sans', 0], ['Lora', 0], ['Merriweather', 0], ['JetBrains Mono', 0], ['Caveat', 0], ['El Messiri', 1], ['Markazi Text', 1], ['Changa', 1], ['Mada', 1], ['Rakkas', 1], ['Lalezar', 1], ['Katibeh', 1], ['Aref Ruqaa', 1], ['Baloo Bhaijaan 2', 1], ['Mirza', 1], ['Playpen Sans Arabic', 1], ['Readex Pro', 1], ['Rubik', 1], ['Lemonada', 1], ['Alexandria', 1], ['Vazirmatn', 1], ['Noto Sans Arabic', 1], ['Kufam', 1], ['Poppins', 0], ['Montserrat', 0], ['Playfair Display', 0], ['Oswald', 0], ['Bebas Neue', 0], ['Pacifico', 0], ['Patrick Hand', 0], ['Fira Code', 0], ['Source Code Pro', 0], ['Nunito', 0], ['Raleway', 0], ['Dancing Script', 0], ['Permanent Marker', 0], ['Space Grotesk', 0], ['DM Serif Display', 0]]; /* [name, arabic]. Files: src/fontpack/, CSS: src/fontpack.css, licenses: src/fontpack/LICENSES.txt */

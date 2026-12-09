@@ -1211,6 +1211,8 @@
     if (!S.board) return; /* a frame queued before the board was closed */
     WB.relink(S.board.objs);
     const v = S.board.view;
+    /* the lane body is a container, so it must read as a box on the board it sits on. The dark and chalkboard themes invert the canvas, where a white body turns black; there the body is a touch off-white, which shows as a step above the dark canvas. */
+    WB.invertCanvas = /^(dark|chalkboard)$/.test((document.documentElement.dataset.theme || '')); WB.laneBody = WB.invertCanvas ? '#e9e9e9' : '#ffffff';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); WB.drawBackground(ctx, W, H, S.board, v);
     ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, dpr * v.x, dpr * v.y);
     /* only draw what the window can show: a big board no longer pays for every object off screen */
