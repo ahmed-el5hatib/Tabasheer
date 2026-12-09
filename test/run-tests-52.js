@@ -27,5 +27,8 @@ await pg.evaluate(()=>{const b=[...document.querySelectorAll('#menu .mi')].find(
 await sleep(300);
 const help=await pg.evaluate(()=>{const t=document.querySelector('.modal-bg table');return t?t.textContent:'';});
 ok(/Ctrl \+ \]/.test(help)&&/Ctrl \+ \[/.test(help),'Help > keyboard shortcuts lists both keys');
+ok(/Ctrl \+ G/.test(help)&&/Ctrl \+ Shift \+ G/.test(help),'Help lists Group and Ungroup');
+ok(/Alt \+ Shift \+ B/.test(help),'Help lists ink into a shape');
+ok(/Arrow keys/.test(help),'Help lists nudging with the arrow keys');
 ok(errs.length===0,'no page errors '+errs.join(';'));
 console.log(pass+' passed, '+fail+' failed');await br.close();srv.close();process.exit(fail?1:0)})();

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: Help > keyboard shortcuts now lists Group and Ungroup, tidy ink and ink into a shape, and nudging with the arrow keys; they worked but were not written down anywhere.
 - New: More > Fit lane to contents (also on the lane's right-click menu) shrinks or grows a lane to hold the objects inside it, with the title band kept clear of them and a little padding on every side, so a lane drawn first and filled later ends up the right size.
 - Fix: a long lane title shrinks to the width of its band instead of running out of the lane, on screen and in the SVG and PDF exports (the exporter now honours the same text width the canvas uses).
 - Fix: the Colours popup opens on the roomier side of the selection bar and scrolls inside the window, so its third row (the lane title band) is reachable on a short window.
