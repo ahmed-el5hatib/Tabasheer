@@ -657,13 +657,21 @@ WB.sites = (s) => [[s.x + s.w, s.y + s.h / 2], [s.x + s.w / 2, s.y + s.h], [s.x 
 WB.isClosed = (o) => o.t === 'shape' && !WB.LINES.includes(o.kind);
 /* A connector can end on a lane as well as on a shape: a lane's edges are attachment sites, so a link into a stage lands on the stage border and follows the lane when it moves. */
 WB.attachable = (o) => WB.isClosed(o) || (o && o.t === 'swimlane');
+/* A lane is a long edge, so a connector keeps the point along it where it was dropped (f, 0..1) instead of always meeting the midpoint. Site order is the same as WB.sites: 0 right, 1 bottom, 2 top, 3 left. */
+WB.laneEdgePt = (o, site, f) => { const k = Math.max(0.04, Math.min(0.96, f == null ? 0.5 : f)); const j = ((site | 0) % 4 + 4) % 4;
+  if (j === 0) return [o.x + o.w, o.y + o.h * k]; if (j === 1) return [o.x + o.w * k, o.y + o.h];
+  if (j === 2) return [o.x + o.w * k, o.y]; return [o.x, o.y + o.h * k]; };
+WB.laneFrac = (o, site, pt) => { const j = ((site | 0) % 4 + 4) % 4;
+  const raw = (j === 0 || j === 3) ? (pt.y - o.y) / (o.h || 1) : (pt.x - o.x) / (o.w || 1);
+  return Math.max(0.04, Math.min(0.96, raw)); };
+WB.attPt = (o, site, f) => (o && o.t === 'swimlane') ? WB.laneEdgePt(o, site, f) : WB.sites(o)[site || 0];
 WB.attachAt = (objs, line, which, pt, tol) => {
-  const k = which === 'p1' ? 'a1' : 'a2', sk = which === 'p1' ? 's1' : 's2'; delete line[k]; delete line[sk];
+  const k = which === 'p1' ? 'a1' : 'a2', sk = which === 'p1' ? 's1' : 's2', fk = which === 'p1' ? 'f1' : 'f2'; delete line[k]; delete line[sk]; delete line[fk];
   for (let i = objs.length - 1; i >= 0; i--) {
     const s = objs[i]; if (!WB.attachable(s) || s === line) continue;
     if (pt.x < s.x - tol || pt.x > s.x + s.w + tol || pt.y < s.y - tol || pt.y > s.y + s.h + tol) continue;
     let best = 0, bd = 1e18; WB.sites(s).forEach((p, j) => { const d = Math.hypot(p[0] - pt.x, p[1] - pt.y); if (d < bd) { bd = d; best = j; } });
-    line[k] = s.id; line[sk] = best; return true;
+    line[k] = s.id; line[sk] = best; if (s.t === 'swimlane') line[fk] = WB.laneFrac(s, best, pt); return true;
   }
   return false;
 };
@@ -673,8 +681,8 @@ WB.relink = (objs) => {
     if (o.t !== 'shape' || !(o.a1 || o.a2) || !WB.LINES.includes(o.kind)) continue;
     by = by || new Map(objs.map(x => [x.id, x]));
     let x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
-    if (o.a1) { const s = by.get(o.a1); if (s && WB.attachable(s)) { const p = WB.sites(s)[o.s1 || 0]; x1 = p[0]; y1 = p[1]; } else { delete o.a1; delete o.s1; } }
-    if (o.a2) { const s = by.get(o.a2); if (s && WB.attachable(s)) { const p = WB.sites(s)[o.s2 || 0]; x2 = p[0]; y2 = p[1]; } else { delete o.a2; delete o.s2; } }
+    if (o.a1) { const s = by.get(o.a1); if (s && WB.attachable(s)) { const p = WB.attPt(s, o.s1, o.f1); x1 = p[0]; y1 = p[1]; } else { delete o.a1; delete o.s1; delete o.f1; } }
+    if (o.a2) { const s = by.get(o.a2); if (s && WB.attachable(s)) { const p = WB.attPt(s, o.s2, o.f2); x2 = p[0]; y2 = p[1]; } else { delete o.a2; delete o.s2; delete o.f2; } }
     o.x = x1; o.y = y1; o.w = x2 - x1; o.h = y2 - y1;
   }
 };
