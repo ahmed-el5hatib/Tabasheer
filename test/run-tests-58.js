@@ -45,5 +45,23 @@ const editing=await pg.evaluate(()=>!!document.getElementById('inlineEdit'));
 ok(editing,'double-clicking a lane opens its title for editing');
 if(editing){await pg.keyboard.down('Control');await pg.keyboard.press('a');await pg.keyboard.up('Control');await pg.keyboard.type('Client side');await pg.keyboard.press('Enter');await sleep(300);}
 ok(await pg.evaluate(()=>WB.app.board.objs.some(o=>o.t==='swimlane'&&o.text==='Client side')),'the lane title takes the new text');
+// a lane carries the objects inside it when it moves, and leaves the rest alone
+await pg.evaluate(()=>{const S=WB.app,l=S.board.objs.find(o=>o.t==='swimlane'&&o.text==='Client side');
+  const inside={id:WB.uid(),t:'shape',kind:'rect',x:l.x+60,y:l.y+90,w:120,h:60,fill:'#cfe6fb',text:'in'};
+  const outside={id:WB.uid(),t:'shape',kind:'rect',x:l.x-400,y:l.y+90,w:120,h:60,fill:'#cfe6fb',text:'out'};
+  S.board.objs.push(inside,outside);S.sel=[l];S.renderChrome();S.render();window.__k={l:l.id,i:inside.id,o:outside.id};});
+const before=await pg.evaluate(()=>{const g=id=>{const o=WB.app.board.objs.find(x=>x.id===id);return {x:Math.round(o.x),y:Math.round(o.y)}};return {l:g(window.__k.l),i:g(window.__k.i),o:g(window.__k.o)};});
+await pg.keyboard.press('ArrowRight');await pg.keyboard.press('ArrowRight');await sleep(250);
+const after=await pg.evaluate(()=>{const g=id=>{const o=WB.app.board.objs.find(x=>x.id===id);return {x:Math.round(o.x),y:Math.round(o.y)}};return {l:g(window.__k.l),i:g(window.__k.i),o:g(window.__k.o)};});
+ok(after.l.x===before.l.x+16&&after.i.x===before.i.x+16,'moving a lane carries the objects inside it ('+before.l.x+'->'+after.l.x+', '+before.i.x+'->'+after.i.x+')');
+ok(after.o.x===before.o.x,'an object outside the lane stays put ('+before.o.x+'->'+after.o.x+')');
+// dragging the lane by its body carries them too
+const g1=await pg.evaluate(()=>{const g=id=>Math.round(WB.app.board.objs.find(x=>x.id===id).x);return {l:g(window.__k.l),i:g(window.__k.i)};});
+const dpt=await pg.evaluate(()=>{const S=WB.app,o=S.board.objs.find(x=>x.id===window.__k.l),v=S.board.view;return {x:(o.x+o.w*0.6)*v.z+v.x,y:(o.y+o.h*0.8)*v.z+v.y};});
+await pg.mouse.move(dpt.x,dpt.y);await pg.mouse.down();await pg.mouse.move(dpt.x+40,dpt.y+20);await pg.mouse.up();await sleep(300);
+const g2=await pg.evaluate(()=>{const g=id=>Math.round(WB.app.board.objs.find(x=>x.id===id).x);return {l:g(window.__k.l),i:g(window.__k.i)};});
+ok(g2.l>g1.l+20&&g2.i>g1.i+20,'dragging the lane by its body carries the objects inside it ('+g1.l+'->'+g2.l+', '+g1.i+'->'+g2.i+')');
+
+
 ok(errs.length===0,'no page errors '+errs.join(';'));
 console.log(pass+' passed, '+fail+' failed');await br.close();srv.close();process.exit(fail?1:0)})();
