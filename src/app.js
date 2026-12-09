@@ -1372,11 +1372,14 @@
   }
 
   /* Colours button: fill and outline colours for ANY selection (one or many; shapes, device symbols, notes, text, ink, lines). Palette plus a full colour picker and hex field. */
-  const fillKeyOf = (o) => o.t === 'shape' ? (WB.LINES.includes(o.kind) ? null : 'fill') : (o.t === 'note' || o.t === 'text' || o.t === 'stroke') ? (o.t === 'stroke' && (o.color === 'rainbow' || o.color === 'galaxy') ? null : 'color') : null;
-  const strokeKeyOf = (o) => o.t === 'shape' ? 'stroke' : null;
+  const fillKeyOf = (o) => o.t === 'shape' ? (WB.LINES.includes(o.kind) ? null : 'fill') : o.t === 'swimlane' ? 'fill' : (o.t === 'note' || o.t === 'text' || o.t === 'stroke') ? (o.t === 'stroke' && (o.color === 'rainbow' || o.color === 'galaxy') ? null : 'color') : null;
+  const strokeKeyOf = (o) => o.t === 'shape' ? 'stroke' : o.t === 'swimlane' ? 'stroke' : null;
+  /* a lane also has a title band, which is coloured on its own */
+  const bandKeyOf = (o) => o.t === 'swimlane' ? 'headfill' : null;
+  const keyFor = (o, kind) => kind === 'fill' ? fillKeyOf(o) : kind === 'head' ? bandKeyOf(o) : strokeKeyOf(o);
   function addRecolor() {
     const bar = $('#selbar'); if (!bar || bar.querySelector('#selRecolor')) return; const objs = S.sel.filter(o => !o.locked); if (!objs.length) return;
-    if (!objs.some(o => fillKeyOf(o) || strokeKeyOf(o))) return;
+    if (!objs.some(o => fillKeyOf(o) || strokeKeyOf(o) || bandKeyOf(o))) return;
     const ar = document.documentElement.lang === 'ar';
     const btn = h('button', { class: 'ib', id: 'selRecolor', title: ar ? 'الألوان (تعبئة وحدود)' : 'Colours (fill and outline)', 'aria-label': 'Colours', html: '<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="9" cy="9" r="6" fill="#4f8ff7" opacity=".85"/><circle cx="15" cy="9" r="6" fill="#ffb900" opacity=".85"/><circle cx="12" cy="15" r="6" fill="#e81123" opacity=".85"/></svg>', onclick: (e) => { e.stopPropagation(); recolorPop(bar, btn); } });
     bar.append(btn); selBarPos();
@@ -1384,7 +1387,7 @@
   function recolorPop(bar, btn) {
     const old = stage.querySelector('.recolorpop'); if (old) { old.remove(); return; }
     const ar = document.documentElement.lang === 'ar'; const objs = S.sel.filter(o => !o.locked);
-    const apply = (kind, c) => { for (const o of objs) { const k = kind === 'fill' ? fillKeyOf(o) : strokeKeyOf(o); if (k) o[k] = c; } commit(); draw(); mark(); };
+    const apply = (kind, c) => { for (const o of objs) { const k = keyFor(o, kind); if (k) o[k] = c; } commit(); draw(); mark(); };
     const rows = [];
     const mkRow = (kind, label, pal, cur) => {
       const sw = (c) => h('button', { class: 'dot', 'data-color': c, title: c, style: 'width:22px;height:22px;border-radius:50%;border:1px solid rgba(0,0,0,.25);background:' + (c === 'transparent' ? 'repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/8px 8px' : c), onclick: () => apply(kind, c === 'transparent' ? 'rgba(0,0,0,0)' : c) });
@@ -1392,11 +1395,12 @@
       const hex = h('input', { type: 'text', value: /^#[0-9a-f]{6}$/i.test(cur) ? cur : '', placeholder: '#RRGGBB', maxlength: 9, style: 'width:84px;height:26px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);padding:0 6px', onchange: (e) => { let v = e.target.value.trim(); if (/^[0-9a-f]{6}$/i.test(v)) v = '#' + v; if (/^#[0-9a-f]{3,8}$/i.test(v)) { pick.value = v.length === 7 ? v : pick.value; apply(kind, v); } } });
       return h('div', { class: 'rrow', 'data-kind': kind, style: 'margin:6px 0' }, h('div', { style: 'font-weight:700;margin-bottom:5px' }, label), h('div', { style: 'display:flex;flex-wrap:wrap;gap:5px;max-width:260px' }, pal.map(sw)), h('div', { style: 'display:flex;align-items:center;gap:8px;margin-top:6px' }, pick, hex, h('span', { style: 'color:var(--text-2);font-size:11px' }, ar ? 'لون مخصص' : 'Custom')));
     };
-    const anyF = objs.find(o => fillKeyOf(o)), anyS = objs.find(o => strokeKeyOf(o));
+    const anyF = objs.find(o => fillKeyOf(o)), anyS = objs.find(o => strokeKeyOf(o)), anyB = objs.find(o => bandKeyOf(o));
     const extra = ['#000000', '#ffffff', '#e81123', '#0063b1', '#107c10', '#8e24aa', '#f7630c'].concat(WB_TEMPLATES.palettes.okabe, WB_TEMPLATES.palettes.grey);
     if (anyF) rows.push(mkRow('fill', ar ? 'التعبئة' : 'Fill', WB.SHAPE_FILLS.concat(extra, ['transparent']), anyF[fillKeyOf(anyF)] || ''));
     if (anyS) rows.push(mkRow('stroke', ar ? 'الحدود' : 'Outline', WB.SHAPE_STROKES.concat(extra), anyS[strokeKeyOf(anyS)] || ''));
-    const mark = () => pop.querySelectorAll('.rrow').forEach(r => { const o = objs.find(x => (r.dataset.kind === 'fill' ? fillKeyOf(x) : strokeKeyOf(x))); const cur = o && o[r.dataset.kind === 'fill' ? fillKeyOf(o) : strokeKeyOf(o)]; r.querySelectorAll('.dot').forEach(d => { d.style.outline = d.dataset.color === cur ? '2px solid var(--accent)' : ''; }); });
+    if (anyB) rows.push(mkRow('head', ar ? 'شريط العنوان' : 'Title band', WB.SHAPE_FILLS.concat(extra), anyB[bandKeyOf(anyB)] || ''));
+    const mark = () => pop.querySelectorAll('.rrow').forEach(r => { const o = objs.find(x => keyFor(x, r.dataset.kind)); const cur = o && o[keyFor(o, r.dataset.kind)]; r.querySelectorAll('.dot').forEach(d => { d.style.outline = d.dataset.color === cur ? '2px solid var(--accent)' : ''; }); });
     const pop = h('div', { class: 'recolorpop selpop', style: 'padding:10px 12px;min-width:240px;cursor:default', onmousedown: (e) => e.stopPropagation() }, h('div', { style: 'color:var(--text-2);font-size:11px' }, objs.length + (ar ? ' عنصر محدد' : ' selected')), ...rows);
     const bb = bar.getBoundingClientRect(), sb = stage.getBoundingClientRect(); pop.style.left = Math.max(4, bb.left - sb.left) + 'px'; pop.style.top = (bb.bottom - sb.top + 6) + 'px'; stage.append(pop); mark();
   }
