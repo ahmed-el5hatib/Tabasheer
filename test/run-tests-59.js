@@ -24,13 +24,13 @@ ok(at.hit===true,'a connector endpoint dropped in the empty part of a lane attac
 const pos=await pg.evaluate((ids)=>{const S=WB.app;WB.relink(S.board.objs);
   const l=S.board.objs.find(o=>o.id===ids.lane);const ln=S.board.objs.find(o=>o.t==='shape'&&o.kind==='arrow'&&o.a1===ids.lane);
   return ln?{x:Math.round(ln.x),y:Math.round(ln.y),a1:ln.a1,edgeR:Math.round(l.x+l.w),midY:Math.round(l.y+l.h/2)}:{gone:true};},ids);
-ok(!pos.gone&&pos.x===pos.edgeR&&pos.y===pos.midY,'the endpoint lands on the lane edge and the attachment survives the reflow ('+JSON.stringify(pos)+')');
+ok(!pos.gone&&pos.x===pos.edgeR&&pos.y===380,'the endpoint lands on the lane edge, at the point it was dropped, and the attachment survives the reflow ('+JSON.stringify(pos)+')');
 // 3. moving the lane takes the endpoint with it
 const moved=await pg.evaluate((ids)=>{const S=WB.app;const l=S.board.objs.find(o=>o.id===ids.lane);
   l.x+=120;l.y+=40;WB.relink(S.board.objs);
   const ln=S.board.objs.find(o=>o.t==='shape'&&o.kind==='arrow'&&o.a1===ids.lane);
   return {x:Math.round(ln.x),y:Math.round(ln.y),edgeR:Math.round(l.x+l.w),midY:Math.round(l.y+l.h/2)};},ids);
-ok(moved.x===moved.edgeR&&moved.y===moved.midY,'moving the lane moves the attached endpoint with it ('+JSON.stringify(moved)+')');
+ok(moved.x===moved.edgeR&&moved.y===420,'moving the lane moves the attached endpoint with it, at the same point along the edge ('+JSON.stringify(moved)+')');
 // 4. a shape inside the lane wins over the lane itself
 const inner=await pg.evaluate((ids)=>{const S=WB.app;
   const line={id:WB.uid(),t:'shape',kind:'arrow',x:0,y:0,w:10,h:10,stroke:'#2b2b2b'};S.board.objs.push(line);
