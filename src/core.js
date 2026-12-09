@@ -653,10 +653,12 @@ WB.erasePartial = function (o, w, r) {
 /* Connector glue (web 2026-11-25, one sample): a line end dropped on a closed shape attaches to the nearest of the 4 side midpoints and follows the shape when it moves. Only one web sample was observed (a straight connector onto a circle); other shapes, rotation and elbow routing are unverified. */
 WB.sites = (s) => [[s.x + s.w, s.y + s.h / 2], [s.x + s.w / 2, s.y + s.h], [s.x + s.w / 2, s.y], [s.x, s.y + s.h / 2]];
 WB.isClosed = (o) => o.t === 'shape' && !WB.LINES.includes(o.kind);
+/* A connector can end on a lane as well as on a shape: a lane's edges are attachment sites, so a link into a stage lands on the stage border and follows the lane when it moves. */
+WB.attachable = (o) => WB.isClosed(o) || (o && o.t === 'swimlane');
 WB.attachAt = (objs, line, which, pt, tol) => {
   const k = which === 'p1' ? 'a1' : 'a2', sk = which === 'p1' ? 's1' : 's2'; delete line[k]; delete line[sk];
   for (let i = objs.length - 1; i >= 0; i--) {
-    const s = objs[i]; if (!WB.isClosed(s) || s === line) continue;
+    const s = objs[i]; if (!WB.attachable(s) || s === line) continue;
     if (pt.x < s.x - tol || pt.x > s.x + s.w + tol || pt.y < s.y - tol || pt.y > s.y + s.h + tol) continue;
     let best = 0, bd = 1e18; WB.sites(s).forEach((p, j) => { const d = Math.hypot(p[0] - pt.x, p[1] - pt.y); if (d < bd) { bd = d; best = j; } });
     line[k] = s.id; line[sk] = best; return true;
@@ -669,8 +671,8 @@ WB.relink = (objs) => {
     if (o.t !== 'shape' || !(o.a1 || o.a2) || !WB.LINES.includes(o.kind)) continue;
     by = by || new Map(objs.map(x => [x.id, x]));
     let x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
-    if (o.a1) { const s = by.get(o.a1); if (s && WB.isClosed(s)) { const p = WB.sites(s)[o.s1 || 0]; x1 = p[0]; y1 = p[1]; } else { delete o.a1; delete o.s1; } }
-    if (o.a2) { const s = by.get(o.a2); if (s && WB.isClosed(s)) { const p = WB.sites(s)[o.s2 || 0]; x2 = p[0]; y2 = p[1]; } else { delete o.a2; delete o.s2; } }
+    if (o.a1) { const s = by.get(o.a1); if (s && WB.attachable(s)) { const p = WB.sites(s)[o.s1 || 0]; x1 = p[0]; y1 = p[1]; } else { delete o.a1; delete o.s1; } }
+    if (o.a2) { const s = by.get(o.a2); if (s && WB.attachable(s)) { const p = WB.sites(s)[o.s2 || 0]; x2 = p[0]; y2 = p[1]; } else { delete o.a2; delete o.s2; } }
     o.x = x1; o.y = y1; o.w = x2 - x1; o.h = y2 - y1;
   }
 };
