@@ -454,6 +454,31 @@ WB.drawObj = (ctx, o, redraw) => {
       o.h = Math.max(69, lines.length * o.size * 1.3 + 30);
       break;
     }
+    case 'swimlane': {
+      /* a lane for a swimlane flowchart: an outlined box with a title band along its top (horizontal) or its left (vertical) */
+      const vert = o.kind === 'v', band = o.band || 30;
+      ctx.save();
+      ctx.fillStyle = o.fill || '#ffffff'; ctx.fillRect(o.x, o.y, o.w, o.h);
+      ctx.fillStyle = o.headfill || '#e8f1fb';
+      if (vert) ctx.fillRect(o.x, o.y, band, o.h); else ctx.fillRect(o.x, o.y, o.w, band);
+      ctx.strokeStyle = o.stroke || '#b9b7b4'; ctx.lineWidth = 1.5; ctx.strokeRect(o.x, o.y, o.w, o.h);
+      ctx.beginPath();
+      if (vert) { ctx.moveTo(o.x + band, o.y); ctx.lineTo(o.x + band, o.y + o.h); } else { ctx.moveTo(o.x, o.y + band); ctx.lineTo(o.x + o.w, o.y + band); }
+      ctx.stroke();
+      if (o.text) {
+        ctx.fillStyle = o.color || '#201f1e';
+        if (vert) {
+          ctx.save(); ctx.translate(o.x + band / 2, o.y + o.h / 2); ctx.rotate(-Math.PI / 2);
+          ctx.font = 'bold 14px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(o.text, 0, 0); ctx.restore();
+        } else {
+          ctx.font = 'bold 14px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillText(o.text, o.x + 12, o.y + band / 2);
+        }
+      }
+      ctx.restore();
+      break;
+    }
     case 'shape': {
       ctx.save(); const LW = o.lw || 3; ctx.lineWidth = LW; ctx.strokeStyle = o.stroke || '#2b2b2b'; ctx.lineJoin = o.head && o.head !== 'open' ? 'miter' : 'round'; ctx.lineCap = o.dash || o.head ? 'butt' : 'round';
       if (WB.LINES.includes(o.kind)) {

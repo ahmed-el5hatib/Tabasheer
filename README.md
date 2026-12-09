@@ -22,6 +22,7 @@ Current version: **1.3.3** (see CHANGELOG.md).
 | Slides | Blue 16:9 frames on the board with a Frames panel (add, rename, reorder, jump to, delete, present), slideshow with pan-and-zoom, fade or cut transitions, arrow keys, numbered reveal-step badges on the board | `src/slides.js` |
 | Protocol simulator | More > Protocol simulator: a labelled packet travels along the connectors you select, in the order you select them, following glued ends and elbow routes, with speed, loop and label controls | `src/app.js`, `src/core.js` |
 | Stickers | More > Stickers opens a picker of 17 vector stickers (marks and feedback, teaching characters, fun) that drop onto the board, resize, copy, save and export as vectors | `src/core.js`, `src/app.js` |
+| Swimlanes | More > Add swimlane (or Add vertical swimlane) drops a lane with a title band; double-click the title to rename it, drag it to move it, and the lane saves with the board and exports as vectors | `src/core.js`, `src/app.js` |
 | Teaching calculators | IPv4 subnetting, CPU scheduling Gantt charts, truth tables | `src/cs-tools.js` |
 
 ### Paper editor and the TeX engine
@@ -66,6 +67,7 @@ Original code and artwork unless listed in `NOTICE-ICONS.md` (fonts SIL OFL, Mat
 - Layers: More > Layers adds, renames, reorders, hides and locks layers. New objects go on the active layer, "Move selection" sends the selection to it, hidden layers stay out of the drawing and of every export, and a locked layer cannot be picked
 - Protocol simulator: More > Protocol simulator. Select one or more connectors in the order the packet should travel, press Play, and a labelled dot moves along them; set the label, the speed and looping in the panel
 - Stickers: More > Stickers drops a vector sticker (star, tick, cross, medal, trophy, teacher, student, bulb, book, pencil, robot, rocket and more) in the middle of the board. They are drawn as vector shapes, so they stay sharp at any size and come out as vectors in SVG and PDF exports
+- Swimlanes: More > Add swimlane puts a horizontal lane with a title band on the board (Add vertical swimlane turns it upright). Double-click the band to name the lane; Enter keeps the name. A lane is a normal object, so it moves, copies, saves with the board and comes out as vector shapes in SVG and PDF exports, which makes it a quick way to group a flow into stages.
 
 **Selection and editing**
 - Click, marquee, and lasso selection
