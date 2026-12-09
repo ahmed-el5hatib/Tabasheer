@@ -625,12 +625,13 @@
       frames: svg('<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M7 9.5v5M12 9.5v5M17 9.5v5"/>', 20, 20),
       sticker: svg('<circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01"/><path d="M8.5 14.5a4.5 4.5 0 007 0"/>', 20, 20),
       packet: svg('<circle cx="4.5" cy="12" r="2.5"/><circle cx="19.5" cy="12" r="2.5"/><path d="M7.5 12h9"/><path d="M14 9l3 3-3 3"/>', 20, 20),
-      ungroup: svg('<path d="M3 8V5a2 2 0 012-2h3"/><path d="M16 3h3a2 2 0 012 2v3"/><path d="M21 16v3a2 2 0 01-2 2h-3"/><path d="M8 21H5a2 2 0 01-2-2v-3"/><rect x="9" y="9" width="6" height="6" rx="1"/>', 20, 20)
+      ungroup: svg('<path d="M3 8V5a2 2 0 012-2h3"/><path d="M16 3h3a2 2 0 012 2v3"/><path d="M21 16v3a2 2 0 01-2 2h-3"/><path d="M8 21H5a2 2 0 01-2-2v-3"/><rect x="9" y="9" width="6" height="6" rx="1"/>', 20, 20),
+      laneFit: svg('<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M7 12h3M14 12h3M10 9.5L7.5 12l2.5 2.5M14 9.5l2.5 2.5-2.5 2.5"/>', 20, 20)
     };
     it('Add template', 'Frames and reveal steps', () => { closeMenu(); framesPanel(); }, false, MO_IC.frames);
     it('Add template', 'Layers', () => { closeMenu(); layersPanel(); }, false, MO_IC.layers);
     it('Add template', 'Group selection (Ctrl+G)', () => groupSel(), false, MO_IC.group);
-    it('Add template', 'Fit lane to contents', () => fitLane(), !S.sel.some(o => o.t === 'swimlane'), MO_IC.group);
+    it('Add template', 'Fit lane to contents', () => fitLane(), !S.sel.some(o => o.t === 'swimlane'), MO_IC.laneFit);
     it('Add template', 'Ungroup selection (Ctrl+Shift+G)', () => ungroupSel(), false, MO_IC.ungroup);
     it('Add template', 'Protocol simulator (animated packets)', () => { closeMenu(); protoPanel(); }, false, MO_IC.packet);
     it('Add template', 'Templates', () => templatesModal());
