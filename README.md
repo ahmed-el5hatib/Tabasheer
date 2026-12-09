@@ -22,7 +22,7 @@ Current version: **1.3.3** (see CHANGELOG.md).
 | Slides | Blue 16:9 frames on the board with a Frames panel (add, rename, reorder, jump to, delete, present), slideshow with pan-and-zoom, fade or cut transitions, arrow keys, numbered reveal-step badges on the board | `src/slides.js` |
 | Protocol simulator | More > Protocol simulator: a labelled packet travels along the connectors you select, in the order you select them, following glued ends and elbow routes, with speed, loop and label controls | `src/app.js`, `src/core.js` |
 | Stickers | More > Stickers opens a picker of 17 vector stickers (marks and feedback, teaching characters, fun) that drop onto the board, resize, copy, save and export as vectors | `src/core.js`, `src/app.js` |
-| Swimlanes | More > Add swimlane (or Add vertical swimlane) drops a lane with a title band; double-click the title to rename it, drag it to move it, and the lane saves with the board and exports as vectors | `src/core.js`, `src/app.js` |
+| Swimlanes | More > Add swimlane (or Add vertical swimlane) drops a lane with a title band, or wraps the current selection in a lane if something is selected; double-click the title to rename it, drag it to move it, and the lane saves with the board and exports as vectors | `src/core.js`, `src/app.js` |
 | Teaching calculators | IPv4 subnetting, CPU scheduling Gantt charts, truth tables | `src/cs-tools.js` |
 
 ### Paper editor and the TeX engine
