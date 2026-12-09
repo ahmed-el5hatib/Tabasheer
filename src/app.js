@@ -635,6 +635,7 @@
     it('Add template', 'Templates', () => templatesModal());
     it('Add image', 'Images', () => $('#fileImage').click());
     it('Add template', 'Stickers', () => { closeMenu(); stickersPanel(); }, false, MO_IC.sticker);
+    it('Add template', 'Turn ink into a shape', () => inkToShape());
     it('Add template', 'Devices and IT symbols', () => devicesDialog());
     it('Add template', 'Diagram and protocol templates', () => diagramTemplates());
     it('Add template', 'Text to diagram (Mermaid)', () => textDiagramDialog());
@@ -1495,6 +1496,21 @@
   function duplicate() { const cp = S.sel.filter(o => !o.locked).map(o => { const c = JSON.parse(JSON.stringify(o)); c.id = WB.uid(); delete c.a1; delete c.a2; WB.translate(c, 24, 24); return c; }); if (!cp.length) return; S.board.objs.push(...cp); S.sel = cp; commit(); renderChrome(); draw(); }
   function sendBack() { if (!S.sel.length) return; const set = new Set(S.sel); S.board.objs = S.sel.concat(S.board.objs.filter(o => !set.has(o))); commit(); draw(); }
   function convertToShape() { const st = S.sel.filter(o => o.t === 'stroke' && !o.locked); if (!st.length) { toast('Select an ink stroke first'); return; } let n = 0; for (const o of st) { const en = WB.enhance(o.pts.map(p => [p[0], p[1]]), o.color, o.w); if (en) { en.alpha = o.alpha; en.id = o.id; S.board.objs[S.board.objs.indexOf(o)] = en; S.sel[S.sel.indexOf(o)] = en; n++; } } if (n) commit(); else toast('No shape recognised'); renderChrome(); draw(); }
+  /* ink to a real shape: the same recognition, but the result is a shape object with a fill, not a cleaned-up stroke */
+  const tintOf = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#e8f1fb'; const n = parseInt(m[1], 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255, mix = (v) => Math.round(v + (255 - v) * 0.82); return '#' + [mix(r), mix(g), mix(b)].map(v => v.toString(16).padStart(2, '0')).join(''); };
+  function inkToShape() {
+    const st = S.sel.filter(o => o.t === 'stroke' && !o.locked);
+    if (!st.length) { toast('Select an ink stroke first'); return; }
+    let n = 0;
+    for (const o of st) {
+      const f = WB.shapeFromStroke(o); if (!f) continue;
+      const sh = { id: o.id, t: 'shape', kind: f.kind, x: f.x, y: f.y, w: f.w, h: f.h, fill: tintOf(o.color), stroke: o.color || '#1f1f1f', text: '', layer: o.layer, alpha: o.alpha };
+      S.board.objs[S.board.objs.indexOf(o)] = sh; S.sel[S.sel.indexOf(o)] = sh; n++;
+    }
+    if (n) { commit(); toast('Turned ' + n + (n === 1 ? ' stroke' : ' strokes') + ' into a shape'); } else toast('No shape recognised');
+    renderChrome(); draw();
+  }
+  S.inkToShape = inkToShape;
   S.convertToShape = convertToShape; S.sendBack = sendBack;
   function bringFront() { const set = new Set(S.sel); S.board.objs = S.board.objs.filter(o => !set.has(o)).concat(S.sel); commit(); draw(); }
   S.deleteSel = deleteSel; S.duplicate = duplicate; S.selBar = selBar;
@@ -1993,7 +2009,7 @@
       if (code === 'KeyL') { S.tool = 'laser'; renderChrome(); e.preventDefault(); return; }
       if (code === 'KeyR') { if (!isInk()) S.tool = 'ink' + S.inkIdx; toggleRuler(); renderChrome(); e.preventDefault(); return; }
       if (code === 'KeyA') { const want = e.shiftKey ? 2 : 1; const i = S.inks[S.inkIdx].kind === 'pen' ? S.inkIdx : 0; const cur = S.inks[i].arrow; return pick(i, inkOn() && cur === want ? 0 : want); }
-      if (code === 'KeyB') { convertToShape(); e.preventDefault(); return; }
+      if (code === 'KeyB') { e.shiftKey ? inkToShape() : convertToShape(); e.preventDefault(); return; }
       if (code === 'Equal' || code === 'NumpadAdd') { zoomBy(1.25); e.preventDefault(); return; }
       if (code === 'Minus' || code === 'NumpadSubtract') { zoomBy(1 / 1.25); e.preventDefault(); return; }
     }

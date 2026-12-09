@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New: turn ink into a real shape. Draw an outline, select it and pick More > Turn ink into a shape (or Alt+Shift+B): the stroke becomes a shape object (triangle, rectangle, diamond, ellipse, pentagon or hexagon) with a light fill in the ink colour, so it can be recoloured, resized and labelled like any other shape. Alt+B still just tidies the stroke.
 - Fix: big boards draw faster. Every object used to be redrawn on every frame; now only the objects the window can show are drawn, with a margin so shadows and handles still appear. On a 1600-object board a zoomed-in frame draws 30 objects and takes about 1 ms instead of drawing all 1600.
 - New: Ctrl+1 fits the board to the window, Ctrl+2 goes back to 100%, and F5 starts the slideshow without opening a menu. All three are listed in Help > keyboard shortcuts.
 - New: stickers. More > Stickers opens a picker with 17 stickers in three groups (marks and feedback, teaching characters, fun). Click one to drop it on the board; it is a normal object, so it moves, resizes, copies, saves with the board and exports as vector shapes in SVG and PDF. The teacher, student, book, pencil and bulb cover the teaching boards.
