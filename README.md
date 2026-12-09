@@ -19,7 +19,7 @@ Current version: **1.3.3** (see CHANGELOG.md).
 | Templates | 23 diagram templates: protocol sequences, UML class, ER, org chart, mind map, topologies, 3-tier, SDN, OSI, TCP/IP, scale bar, legend | `src/templates.js` |
 | Text to diagram | Mermaid flowchart and sequence import with auto-layout, and board to text | `src/mermaid.js` |
 | Paper editor | Visual and LaTeX source panes, two-way sync, 15 templates, .tex/.bib/zip export, .tex import, optional TeX engine for PDF | `src/doc-core.js`, `src/doc-ui.js`, `texengine.js` |
-| Slides | Blue 16:9 frames on the board, slideshow with pan-and-zoom, fade or cut transitions, arrow keys | `src/slides.js` |
+| Slides | Blue 16:9 frames on the board with a Frames panel (add, rename, reorder, jump to, delete, present), slideshow with pan-and-zoom, fade or cut transitions, arrow keys, numbered reveal-step badges on the board | `src/slides.js` |
 | Teaching calculators | IPv4 subnetting, CPU scheduling Gantt charts, truth tables | `src/cs-tools.js` |
 
 ### Paper editor and the TeX engine

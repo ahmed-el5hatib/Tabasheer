@@ -621,8 +621,10 @@
     const MO_IC = {
       layers: svg('<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/>', 20, 20),
       group: svg('<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><rect x="7" y="7" width="5" height="5" rx="1"/><rect x="12.5" y="12" width="5" height="5" rx="1"/>', 20, 20),
+      frames: svg('<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M7 9.5v5M12 9.5v5M17 9.5v5"/>', 20, 20),
       ungroup: svg('<path d="M3 8V5a2 2 0 012-2h3"/><path d="M16 3h3a2 2 0 012 2v3"/><path d="M21 16v3a2 2 0 01-2 2h-3"/><path d="M8 21H5a2 2 0 01-2-2v-3"/><rect x="9" y="9" width="6" height="6" rx="1"/>', 20, 20)
     };
+    it('Add template', 'Frames and reveal steps', () => { closeMenu(); framesPanel(); }, false, MO_IC.frames);
     it('Add template', 'Layers', () => { closeMenu(); layersPanel(); }, false, MO_IC.layers);
     it('Add template', 'Group selection (Ctrl+G)', () => groupSel(), false, MO_IC.group);
     it('Add template', 'Ungroup selection (Ctrl+Shift+G)', () => ungroupSel(), false, MO_IC.ungroup);
@@ -701,6 +703,42 @@
     paint();
   }
   S.layersPanel = layersPanel;
+  /* Slides panel: the slide frames in show order, with rename, reorder, delete, a jump to the frame, and the
+     reveal-step badges toggle. Frames live in board.frames and are drawn on the board as blue outlines. */
+  function framesPanel() {
+    closeMenu();
+    const old = $('#framesPanel'); if (old) old.remove();
+    const panel = h('div', { class: 'layerspanel framespanel', id: 'framesPanel', onpointerdown: (e) => e.stopPropagation() });
+    const goTo = (f) => { const c = WB_SLIDES.cameraFor(f, W, H, 0.04); S.board.view = { x: c.x, y: c.y, z: c.z }; touch(); draw(); };
+    const paint = () => {
+      if (!S.board) { panel.remove(); return; }
+      const fr = S.board.frames = S.board.frames || [];
+      panel.textContent = '';
+      panel.append(h('div', { class: 'lphead' }, h('span', null, 'Frames and steps'),
+        h('button', { class: 'lpx', title: 'Close', 'aria-label': 'Close the frames panel', html: IC.close, onclick: () => panel.remove() })));
+      const list = h('div', { class: 'lplist' });
+      if (!fr.length) list.append(h('div', { class: 'lpempty' }, 'No slide frames yet. Add one, then move the content inside its blue outline.'));
+      for (let i = 0; i < fr.length; i++) {
+        const f = fr[i];
+        const btn = (title, html, fn) => h('button', { class: 'lpb', title, 'aria-label': title, html, onclick: (e) => { e.stopPropagation(); fn(); } });
+        list.append(h('div', { class: 'lprow', 'data-frame': f.id, title: 'Go to ' + (f.name || 'this frame'), onclick: () => goTo(f) },
+          h('span', { class: 'lpnum' }, String(i + 1)),
+          h('span', { class: 'lpname', onclick: (e) => { e.stopPropagation(); dialog('Rename frame', f.name || '', (v) => { f.name = v || f.name; touch(); paint(); draw(); }); } }, f.name || 'Slide ' + (i + 1)),
+          btn('Move up', LP_IC.up, () => { if (i > 0) { fr.splice(i, 1); fr.splice(i - 1, 0, f); touch(); paint(); draw(); } }),
+          btn('Move down', LP_IC.down, () => { if (i < fr.length - 1) { fr.splice(i, 1); fr.splice(i + 1, 0, f); touch(); paint(); draw(); } }),
+          btn('Delete this frame', LP_IC.del, () => { fr.splice(i, 1); touch(); paint(); draw(); })));
+      }
+      const steps = S.board.objs.filter(o => o.step).length;
+      panel.append(list, h('div', { class: 'lpfoot' },
+        h('button', { class: 'btn', id: 'frAdd', onclick: () => { addFrame(); paint(); } }, '+ New frame'),
+        h('button', { class: 'btn', id: 'frPresent', disabled: !fr.length, onclick: () => { panel.remove(); slideshow('pan'); } }, 'Present')),
+      h('div', { class: 'lpfoot' },
+        h('label', { class: 'lpcheck' }, h('input', { type: 'checkbox', id: 'frSteps', checked: S.data.settings.steps !== false, onchange: (e) => { S.data.settings.steps = e.target.checked; touch(); draw(); } }), 'Show step numbers (' + steps + ')')));
+      root.append(panel);
+    };
+    paint();
+  }
+  S.framesPanel = framesPanel;
   function moreItems() {
     return [{ text: 'Insert image…', icon: IC.img, fn: () => $('#fileImage').click() }, { text: 'Insert document (PDF)…', icon: IC.doc, fn: () => $('#fileDoc').click() }, '-', { text: 'Templates…', icon: IC.tmpl, fn: () => templatesModal() }]
       
@@ -1042,6 +1080,17 @@
       if (S.show && o.step > S.show.reveal) continue; /* step-by-step reveal during a slideshow */
       if (o === S.editing) { const c = Object.assign({}, o, { text: '' }); WB.drawObj(ctx, c, draw); } else WB.drawObj(ctx, o, draw);
       if (o.locked) { const b = WB.bbox(o); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.font = '14px sans-serif'; ctx.textBaseline = 'top'; ctx.fillText('🔒', b.x + b.w - 22, b.y + 4); }
+    }
+    /* reveal steps as numbered badges, so the click order is visible on the board and not only in the slideshow */
+    if (!S.show && S.data.settings.steps !== false && S.board.objs.some(o => o.step)) {
+      const r = 11 / v.z;
+      for (const o of WB.layerOrder(S.board)) {
+        if (!o.step) continue;
+        const b = WB.bbox(o), cx = b.x + r * 0.5, cy = b.y + r * 0.5;
+        ctx.save(); ctx.fillStyle = '#0f6cbd'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.round(12 / v.z) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(o.step), cx, cy); ctx.restore();
+      }
     }
     if (!S.show && S.board.frames && S.board.frames.length) { S.board.frames.forEach((f, i) => { ctx.save(); ctx.setLineDash([10 / v.z, 6 / v.z]); ctx.lineWidth = 2 / v.z; ctx.strokeStyle = '#2b6cb0'; ctx.strokeRect(f.x, f.y, f.w, f.h); ctx.setLineDash([]); ctx.fillStyle = '#2b6cb0'; ctx.font = (14 / v.z) + 'px sans-serif'; ctx.textBaseline = 'bottom'; ctx.fillText((i + 1) + '. ' + (f.name || ''), f.x, f.y - 4 / v.z); ctx.restore(); }); }
     if (S.live) WB.drawObj(ctx, S.live, draw);
@@ -1714,7 +1763,7 @@
   }
   S.recordToggle = recordToggle;
   /* ---------- slides: frames on the board shown in order with camera transitions (slides.js) ---------- */
-  function addFrame() { const b = S.board; b.frames = b.frames || []; const f = WB_SLIDES.newFrame(b.frames, center(), Math.round(Math.min(1600, Math.max(480, (W / b.view.z) * 0.7)))); b.frames.push(f); draw(); toast('Slide ' + b.frames.length + ' added. Move the content inside the blue frame.'); }
+  function addFrame() { const b = S.board; b.frames = b.frames || []; const f = WB_SLIDES.newFrame(b.frames, center(), Math.round(Math.min(1600, Math.max(480, (W / b.view.z) * 0.7)))); b.frames.push(f); touch(); draw(); toast('Slide ' + b.frames.length + ' added. Move the content inside the blue frame.'); return f; }
   function slideshow(mode) {
     const fr = S.board.frames || []; if (!fr.length) { toast('Add a slide frame first (More, Add slide frame)'); return; }
     closeMenu(); const home = Object.assign({}, S.board.view); const sh = S.show = { i: 0, mode: mode || 'pan', busy: false, reveal: 0 };

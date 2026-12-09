@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New: a Frames and reveal steps panel (More > Frames and reveal steps). Add a slide frame, rename it, reorder it, click a frame to fly the view to it, delete it, or start the slideshow from the panel.
+- New: reveal steps show as numbered badges on the board, so the click order is visible while editing; a "Show step numbers" switch in the same panel turns them off.
 - New: the board gallery has a heading and a board count, so it reads as a page instead of a loose row of tiles.
 - Fix: the More menu. Long labels no longer spill over the row below (three lines, then an ellipsis), the grid scrolls inside the window instead of running off the bottom, and Layers, Group and Ungroup have their own icons.
 - Fix: each theme row in Settings has its own icon (sun, moon, half circle, chalkboard) instead of four copies of the same one.
