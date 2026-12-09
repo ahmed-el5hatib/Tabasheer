@@ -38,7 +38,7 @@ await pg.evaluate(()=>{const S=WB.app;S.board.objs.push({id:'st1',t:'shape',kind
 await sleep(300);
 /* count pixels of the badge colour (#0f6cbd) in the corner square; the shape's own #0078d7 stroke is a different blue */
 const badgePixels=()=>pg.evaluate(()=>{const c=document.getElementById('board'),x=c.getContext('2d'),v=WB.app.board.view;let n=0;
-  for(let py=Math.round(-6*v.z+v.y);py<Math.round(18*v.z+v.y);py++)for(let px=Math.round(-6*v.z+v.x);px<Math.round(18*v.z+v.x);px++){const d=x.getImageData(px,py,1,1).data;if(Math.abs(d[0]-15)<40&&Math.abs(d[1]-108)<20&&Math.abs(d[2]-189)<20)n++;}
+  for(let py=Math.round(-22*v.z+v.y);py<Math.round(14*v.z+v.y);py++)for(let px=Math.round(-22*v.z+v.x);px<Math.round(14*v.z+v.x);px++){const d=x.getImageData(px,py,1,1).data;if(Math.abs(d[0]-15)<40&&Math.abs(d[1]-108)<20&&Math.abs(d[2]-189)<20)n++;}
   return n;});
 const n1=await badgePixels();
 ok(n1>100,'the step badge is drawn at the object corner ('+n1+' badge pixels)');

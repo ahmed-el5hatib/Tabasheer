@@ -18,6 +18,7 @@
     undo: svg('<path d="M9 5L4.5 9.5 9 14"/><path d="M5 9.5h9a5 5 0 010 10h-3"/>', 20, 20),
     share: svg('<path d="M13 5h6v6"/><path d="M19 5l-8 8"/><path d="M17 14v4a1 1 0 01-1 1H6a1 1 0 01-1-1V8a1 1 0 011-1h4"/>', 21, 21),
     present: svg('<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/>', 18, 18),
+    feedback: svg('<path d="M20 15a2 2 0 01-2 2H8l-4 3V6a2 2 0 012-2h12a2 2 0 012 2z"/><path d="M8 9h8"/><path d="M8 12.5h5"/>', 20, 20),
     timer: svg('<circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V9.5"/><path d="M10 3.5h4"/><path d="M12 3.5v3"/>', 21, 21),
     gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>', 21, 21),
     gearBold: '<svg width="22" height="22" viewBox="0 0 24 24" fill="#242424"><path d="M10.3 2h3.4l.5 2.6c.5.2 1 .5 1.5.8l2.5-.9 1.7 2.9-2 1.7c.1.6.1 1.2 0 1.8l2 1.7-1.7 2.9-2.5-.9c-.5.3-1 .6-1.5.8l-.5 2.6h-3.4l-.5-2.6c-.5-.2-1-.5-1.5-.8l-2.5.9-1.7-2.9 2-1.7a6 6 0 010-1.8l-2-1.7L6.3 4.5l2.5.9c.5-.3 1-.6 1.5-.8z"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg>',
@@ -199,7 +200,7 @@
     if (editor) a.push({ text: rec.r ? 'Stop recording and save' : 'Record board and microphone', icon: IC.present, fn: recordToggle });
     a.push(...themeItems(), '-');
     a.push({ text: 'Help', icon: M['Help'] || IC.help, fn: helpModal });
-    if (editor) a.push({ text: 'Send feedback', icon: M['Send feedback'], fn: () => toast('Send feedback needs an internet connection and is not available in this offline app.') });
+    if (editor) a.push({ text: 'Send feedback', icon: M['Send feedback'] || IC.feedback, fn: () => toast('Send feedback needs an internet connection and is not available in this offline app.') });
     if (window.nativeStore && window.nativeStore.checkUpdate) a.push(toggleItem('Check for updates at start', IC.info, S.data.settings.autoUpdate !== false, () => { S.data.settings.autoUpdate = S.data.settings.autoUpdate === false; touch(); S.saveNow(); }), { text: 'Check for updates', icon: M['About Whiteboard'] || IC.info, fn: () => updateFlow(true) });
     a.push({ text: 'About ' + (window.APP_NAME || 'Whiteboard'), icon: M['About Whiteboard'] || IC.info, fn: aboutModal }, { text: 'Privacy and security', icon: M['Privacy and security'] || IC.lockO, fn: privacyModal });
     return a;
@@ -1086,8 +1087,9 @@
       const r = 11 / v.z;
       for (const o of WB.layerOrder(S.board)) {
         if (!o.step) continue;
-        const b = WB.bbox(o), cx = b.x + r * 0.5, cy = b.y + r * 0.5;
-        ctx.save(); ctx.fillStyle = '#0f6cbd'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+        const b = WB.bbox(o), cx = b.x - r * 0.6, cy = b.y - r * 0.6;
+        ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.beginPath(); ctx.arc(cx, cy, r + 2.5 / v.z, 0, 7); ctx.fill();
+        ctx.fillStyle = '#0f6cbd'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.round(12 / v.z) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(String(o.step), cx, cy); ctx.restore();
       }
@@ -1275,20 +1277,20 @@
       noteBar(bar, proxy);
       for (const id of ['selEdit', 'selBold']) { const b = bar.querySelector('#' + id); if (b) b.remove(); }
       const oldMore = bar.querySelector('#selMore');
-      const moreBtn = h('button', { class: 'ib', id: 'selMore', title: 'More', 'aria-label': 'More', html: WEB_SEL.More, onclick: () => { stage.querySelectorAll('.selpop').forEach(e => e.remove()); const m = h('div', { class: 'selpop' }, [['Duplicate', duplicate], ['Bring to Front', bringFront], ['Send to Back', sendBack], ['Lock', () => { S.sel.forEach(x => { x.locked = true; }); commit(); renderChrome(); draw(); }]].map(([l, fn]) => h('button', { class: 'pi', style: 'height:40px;padding:0 14px;font-size:15px;display:block;width:100%;text-align:left', onclick: () => { stage.querySelectorAll('.selpop').forEach(e => e.remove()); fn(); } }, l))); const bb = bar.getBoundingClientRect(), sb = stage.getBoundingClientRect(); m.style.left = (bb.left - sb.left) + 'px'; m.style.top = (bb.top - sb.top) + 'px'; m.style.transform = 'translateY(-100%)'; stage.append(m); } });
+      const moreBtn = h('button', { class: 'ib', id: 'selMore', title: 'More', 'aria-label': 'More', html: WEB_SEL.More, onclick: () => { stage.querySelectorAll('.selpop').forEach(e => e.remove()); const m = h('div', { class: 'selpop' }, [['Group', () => S.groupSel()], ['Ungroup', () => S.ungroupSel()], ['Duplicate', duplicate], ['Bring to Front', bringFront], ['Send to Back', sendBack], ['Lock', () => { S.sel.forEach(x => { x.locked = true; }); commit(); renderChrome(); draw(); }]].map(([l, fn]) => h('button', { class: 'pi', style: 'height:40px;padding:0 14px;font-size:15px;display:block;width:100%;text-align:left', onclick: () => { stage.querySelectorAll('.selpop').forEach(e => e.remove()); fn(); } }, l))); const bb = bar.getBoundingClientRect(), sb = stage.getBoundingClientRect(); stage.append(m); fitSelPop(m, bar, stage); } });
       const del = h('button', { class: 'ib', id: 'selDel', title: 'Delete', 'aria-label': 'Delete', html: WEB_SEL.Delete, onclick: deleteSel });
       const cp2 = S.sel.every(x => x.t === 'text') ? h('button', { class: 'ib', id: 'selDup', title: 'Duplicate', 'aria-label': 'Duplicate', html: WEB_SEL.Copy, onclick: duplicate }) : null; if (oldMore) { oldMore.before(del); if (cp2) oldMore.before(cp2); oldMore.replaceWith(moreBtn); } else bar.append(...[del, cp2, moreBtn].filter(Boolean));
       stage.append(bar); selBarPos(); return;
     }
     if (!locked && (S.sel.length > 1 || viaLasso)) {
       /* web (2026-11-25): lasso-selected items, even a single note, get a 4-button bar: New comment, Delete, Copy, More (Duplicate, Lock). Multi-selection by other means is assumed to match: unverified. */
-      const pop = (items) => { stage.querySelectorAll('.selpop').forEach(e => e.remove()); if (!items) return; const m = h('div', { class: 'selpop' }, items); const bb = bar.getBoundingClientRect(), sb = stage.getBoundingClientRect(); m.style.left = (bb.left - sb.left) + 'px'; m.style.top = (bb.top - sb.top) + 'px'; m.style.transform = 'translateY(-100%)'; m.style.width = bb.width + 'px'; m.style.boxSizing = 'border-box'; m.style.borderRadius = '4px 4px 0 0'; m.style.borderBottom = '1px solid #e0e0e0'; m.style.padding = '0'; stage.append(m); /* web: the menu sits flush on top of the bar, same width, 40 px rows, divider */ };
+      const pop = (items) => { stage.querySelectorAll('.selpop').forEach(e => e.remove()); if (!items) return; const m = h('div', { class: 'selpop' }, items); const bb = bar.getBoundingClientRect(), sb = stage.getBoundingClientRect(); m.style.left = (bb.left - sb.left) + 'px'; m.style.top = (bb.top - sb.top) + 'px'; m.style.transform = 'translateY(-100%)'; m.style.width = bb.width + 'px'; m.style.boxSizing = 'border-box'; m.style.borderRadius = '4px 4px 0 0'; m.style.borderBottom = '1px solid #e0e0e0'; m.style.padding = '0'; stage.append(m); fitSelPop(m, bar, stage); /* web: the menu sits flush on the bar, same width, 40 px rows, divider */ };
       const mi = (label, fn) => h('button', { class: 'pi', style: 'height:40px;padding:0 14px;font-size:15px;display:block;width:100%;text-align:left', onclick: () => { pop(null); fn(); } }, label);
       bar.classList.add('note'); bar.append(
         h('button', { class: 'ib', id: 'selComment', title: 'New comment', 'aria-label': 'New comment', html: WEB_SEL['New comment'], onclick: () => { const bb = S.sel.map(WB.bbox); const x1 = Math.max(...bb.map(b => b.x + b.w)), y0 = Math.min(...bb.map(b => b.y)); const c = { id: WB.uid(), t: 'comment', x: x1 - 20, y: y0 - 20, w: 34, h: 34, text: '' }; c.layer = S.board.activeLayer; S.board.objs.push(c); S.sel = [c]; S.selLasso = null; commit(); draw(); editText(c); } }),
         h('button', { class: 'ib', id: 'selDel', title: 'Delete', 'aria-label': 'Delete', html: WEB_SEL.Delete, onclick: deleteSel }),
         h('button', { class: 'ib', id: 'selCopy', title: 'Copy', 'aria-label': 'Copy', html: WEB_SEL.Copy, onclick: () => { S.clip = JSON.parse(JSON.stringify(S.sel)); } }),
-        h('button', { class: 'ib', id: 'selMore', title: 'More', 'aria-label': 'More', html: WEB_SEL.More, onclick: () => pop([mi('Duplicate', duplicate), mi('Lock', () => { S.sel.forEach(x => { x.locked = true; }); commit(); renderChrome(); draw(); })]) }));
+        h('button', { class: 'ib', id: 'selMore', title: 'More', 'aria-label': 'More', html: WEB_SEL.More, onclick: () => pop([mi('Group', () => S.groupSel()), mi('Ungroup', () => S.ungroupSel()), mi('Duplicate', duplicate), mi('Lock', () => { S.sel.forEach(x => { x.locked = true; }); commit(); renderChrome(); draw(); })]) }));
       stage.append(bar); selBarPos(); return;
     }
     const colorable = S.sel.length === 1 && (o.t === 'note' || o.t === 'shape' && !WB.LINES.includes(o.kind) || o.t === 'text');
@@ -1303,7 +1305,7 @@
   }
   function lineBar(bar, o) {
     /* web (2026-11-25): a single selected image gets comment, delete, duplicate, alt text, more (no colour button), built here too. A selected line/connector gets a 6-button bar: Line color picker, New comment, Delete, Copy, Edit Alt text, More (Duplicate, Bring to Front, Send to Back, Lock). Colour popup is the 13-colour set, flush above the bar. */
-    const pop = (items) => { stage.querySelectorAll('.selpop').forEach(e => e.remove()); if (!items) return; const m = h('div', { class: 'selpop flushtop' }, items); const bb = bar.getBoundingClientRect(), sb = stage.getBoundingClientRect(); m.style.left = (bb.left - sb.left) + 'px'; m.style.top = (bb.top - sb.top) + 'px'; m.style.transform = 'translateY(-100%)'; m.style.width = bb.width + 'px'; stage.append(m); };
+    const pop = (items) => { stage.querySelectorAll('.selpop').forEach(e => e.remove()); if (!items) return; const m = h('div', { class: 'selpop flushtop' }, items); const bb = bar.getBoundingClientRect(), sb = stage.getBoundingClientRect(); m.style.left = (bb.left - sb.left) + 'px'; m.style.top = (bb.top - sb.top) + 'px'; m.style.transform = 'translateY(-100%)'; m.style.width = bb.width + 'px'; stage.append(m); fitSelPop(m, bar, stage); };
     const mi = (label, fn) => h('button', { class: 'pi', style: 'height:40px;padding:0 14px;font-size:15px;display:block;width:100%;text-align:left', onclick: () => { pop(null); fn(); } }, label);
     const cur = o.stroke || '#1f1f1f';
     bar.classList.add('note', 'linebar'); bar.append(
@@ -1338,6 +1340,17 @@
     let x0 = 1e9, y0 = 1e9, x1 = -1e9; for (const o of S.sel) { const b = WB.bbox(o); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); }
     const sx = (x0 + x1) / 2 * v.z + v.x - bar.offsetWidth / 2, sy = y0 * v.z + v.y - bar.offsetHeight - ((S.selLasso || S.sel.length > 1) && bar.querySelector('#selMore') ? 30 : bar.classList.contains('linebar') ? 35 : bar.classList.contains('note') ? 42 : 12);
     bar.style.left = Math.max(34, Math.min(W - bar.offsetWidth - 4, sx)) + 'px'; let y1 = -1e9; for (const o of S.sel) { const b = WB.bbox(o); y1 = Math.max(y1, b.y + b.h); } bar.style.top = Math.max(4, sy < 4 ? (bar.classList.contains('linebar') ? y1 * v.z + v.y + 10 : y0 * v.z + v.y + 20) : sy) + 'px'; /* web (2026-11-25): a line bar that cannot fit above flips below the line */
+  }
+  /* keep a selection-bar popup inside the stage: above the bar when it fits, below it otherwise */
+  function fitSelPop(m, bar, stage) {
+    const bb = bar.getBoundingClientRect(), sb = stage.getBoundingClientRect(), hh = m.offsetHeight;
+    if (bb.top - sb.top - hh >= 4) { m.style.top = (bb.top - sb.top) + 'px'; m.style.transform = 'translateY(-100%)'; }
+    else {
+      m.style.top = (bb.bottom - sb.top + 4) + 'px'; m.style.transform = 'none'; m.classList.add('below');
+      if (m.style.borderRadius) { m.style.borderRadius = '0 0 4px 4px'; m.style.borderBottom = 'none'; m.style.borderTop = '1px solid #e0e0e0'; }
+    }
+    const maxL = Math.max(4, sb.width - bb.width - 4);
+    m.style.left = Math.min(Math.max(4, bb.left - sb.left), maxL) + 'px';
   }
   /* ---------- groups ---------- */
   function groupSel() {
