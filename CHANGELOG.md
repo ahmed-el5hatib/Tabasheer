@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- New: swimlanes. More > Add swimlane (or Add vertical swimlane) puts a lane with a title band on the board; double-click the title to rename it and Enter keeps the name. Lanes move, copy, save with the board and export as vectors, so a flow can be split into stages.
+- New: swimlanes. More > Add swimlane (or Add vertical swimlane) puts a lane with a title band on the board; double-click the title to rename it and Enter keeps the name. Lanes move, copy, save with the board and export as vectors, so a flow can be split into stages; moving or dragging a lane carries the objects inside it, so a stage stays together.
 - New: Ctrl+3 zooms to the selection, so a detail on a big board fills the window without hunting for it with the wheel.
 - New: turn ink into a real shape. Draw an outline, select it and pick More > Turn ink into a shape (or Alt+Shift+B): the stroke becomes a shape object (triangle, rectangle, diamond, ellipse, pentagon or hexagon) with a light fill in the ink colour, so it can be recoloured, resized and labelled like any other shape. Alt+B still just tidies the stroke.
 - Fix: big boards draw faster. Every object used to be redrawn on every frame; now only the objects the window can show are drawn, with a margin so shadows and handles still appear. On a 1600-object board a zoomed-in frame draws 30 objects and takes about 1 ms instead of drawing all 1600.

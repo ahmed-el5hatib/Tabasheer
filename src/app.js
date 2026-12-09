@@ -1504,6 +1504,17 @@
   }
   S.groupSel = groupSel; S.ungroupSel = ungroupSel;
   function deleteSel() { const ids = new Set(S.sel.filter(o => !o.locked)); if (!ids.size) return; S.board.objs = S.board.objs.filter(o => !ids.has(o)); S.sel = []; commit(); renderChrome(); draw(); }
+  /* A lane carries what sits inside it: moving the lane moves the objects whose centre is in it, so a stage stays together. Objects that are selected in their own right move once. */
+  function laneKids(o) {
+    if (!o || o.t !== 'swimlane') return [];
+    const b = WB.bbox(o);
+    return S.board.objs.filter(x => x !== o && x.t !== 'swimlane' && !x.locked && (() => { const c = WB.bbox(x); return c.x + c.w / 2 >= b.x && c.x + c.w / 2 <= b.x + b.w && c.y + c.h / 2 >= b.y && c.y + c.h / 2 <= b.y + b.h; })());
+  }
+  function carry(list, dx, dy) {
+    const done = new Set(), kids = [];
+    for (const o of list) { if (!o || o.locked || done.has(o)) continue; done.add(o); if (o.t === 'swimlane') kids.push(...laneKids(o)); WB.translate(o, dx, dy); }
+    for (const c of kids) { if (done.has(c)) continue; done.add(c); WB.translate(c, dx, dy); }
+  }
   function duplicate() { const cp = S.sel.filter(o => !o.locked).map(o => { const c = JSON.parse(JSON.stringify(o)); c.id = WB.uid(); delete c.a1; delete c.a2; WB.translate(c, 24, 24); return c; }); if (!cp.length) return; S.board.objs.push(...cp); S.sel = cp; commit(); renderChrome(); draw(); }
   function sendBack() { if (!S.sel.length) return; const set = new Set(S.sel); S.board.objs = S.sel.concat(S.board.objs.filter(o => !set.has(o))); commit(); draw(); }
   function convertToShape() { const st = S.sel.filter(o => o.t === 'stroke' && !o.locked); if (!st.length) { toast('Select an ink stroke first'); return; } let n = 0; for (const o of st) { const en = WB.enhance(o.pts.map(p => [p[0], p[1]]), o.color, o.w); if (en) { en.alpha = o.alpha; en.id = o.id; S.board.objs[S.board.objs.indexOf(o)] = en; S.sel[S.sel.indexOf(o)] = en; n++; } } if (n) commit(); else toast('No shape recognised'); renderChrome(); draw(); }
@@ -1836,7 +1847,7 @@
       drag.rx += dx; drag.ry += dy; let tx = drag.rx, ty = drag.ry; S.guides = null;
       if (drag.b0 && !e.altKey) { const g = alignSnap(drag.b0, tx, ty, mv); tx += g.sx; ty += g.sy; S.guides = g.lines.length ? g.lines : null; }
       if (drag.b0 && !e.altKey && S.data.settings.gridSnap && !S.guides) { const G = 20; tx += Math.round((drag.b0.x + tx) / G) * G - (drag.b0.x + tx); ty += Math.round((drag.b0.y + ty) / G) * G - (drag.b0.y + ty); } /* grid snap: top-left of the moved selection lands on a 20-unit grid; Alt turns it off for one drag */
-      const ddx = tx - drag.ax, ddy = ty - drag.ay; for (const o of mv) WB.translate(o, ddx, ddy); drag.ax = tx; drag.ay = ty; drag.lx = w.x; drag.ly = w.y; draw();
+      const ddx = tx - drag.ax, ddy = ty - drag.ay; carry(mv, ddx, ddy); drag.ax = tx; drag.ay = ty; drag.lx = w.x; drag.ly = w.y; draw();
     } else if (drag.k === 'gresize') groupScale(drag, w);
     else if (drag.k === 'resize') doResize(drag, w, e.shiftKey);
   }
@@ -2067,7 +2078,7 @@
       const d = 10, dw = k === 'arrowright' ? d : k === 'arrowleft' ? -d : 0, dh = k === 'arrowdown' ? d : k === 'arrowup' ? -d : 0;
       S.sel.forEach(o => { if (o.locked || o.t === 'stroke') return; if (o.t === 'react') o.size = Math.max(20, o.size + dw + dh); else if (o.t === 'image') { const r = o.h / o.w; o.w = Math.max(30, o.w + dw + dh); o.h = o.w * r; } else { o.w = Math.max(30, (o.w || 100) + dw); if (o.h != null) o.h = Math.max(20, o.h + dh); } }); commit(); draw(); e.preventDefault();
     }
-    else if (!ctrl && !e.altKey && k.startsWith('arrow') && S.sel.length) { const d = 8; const dx = k === 'arrowleft' ? -d : k === 'arrowright' ? d : 0, dy = k === 'arrowup' ? -d : k === 'arrowdown' ? d : 0; S.sel.forEach(o => !o.locked && WB.translate(o, dx, dy)); commit(); draw(); e.preventDefault(); }
+    else if (!ctrl && !e.altKey && k.startsWith('arrow') && S.sel.length) { const d = 8; const dx = k === 'arrowleft' ? -d : k === 'arrowright' ? d : 0, dy = k === 'arrowup' ? -d : k === 'arrowdown' ? d : 0; carry(S.sel, dx, dy); commit(); draw(); e.preventDefault(); }
     else if (k === ' ' && !S.spaceDown) { S.spaceDown = true; e.preventDefault(); }
   });
   document.addEventListener('keyup', (e) => { if (e.key === ' ') S.spaceDown = false; });
