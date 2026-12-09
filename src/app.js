@@ -345,7 +345,7 @@
     root.append(bg);
   }
   function helpModal() {
-    const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Rotate ruler', 'Mouse wheel over the ruler'], ['Edit text', 'Double-click or Enter']];
+    const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Rotate ruler', 'Mouse wheel over the ruler'], ['Edit text', 'Double-click or Enter']];
     infoModal('Help: keyboard shortcuts', h('table', null, rows.map(r => h('tr', null, h('td', null, r[0]), h('td', null, r[1])))));
   }
   function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.3 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
@@ -1975,6 +1975,8 @@
     else if (ctrl && k === 'a') { S.sel = WB.layerOrder(S.board).filter(o => !WB.layerLocked(S.board, o)); renderChrome(); draw(); e.preventDefault(); }
     else if (ctrl && !e.shiftKey && k === 'g') { groupSel(); e.preventDefault(); }
     else if (ctrl && e.shiftKey && k === 'g') { ungroupSel(); e.preventDefault(); }
+    else if (ctrl && k === ']') { bringFront(); e.preventDefault(); }
+    else if (ctrl && k === '[') { sendBack(); e.preventDefault(); }
     else if (ctrl && k === 'c') { S.clip = JSON.parse(JSON.stringify(S.sel)); }
     else if (ctrl && k === 'v') { if (S.clip.length) { const cp = JSON.parse(JSON.stringify(S.clip)); cp.forEach(o => { o.id = WB.uid(); delete o.a1; delete o.a2; o.layer = S.board.activeLayer; WB.translate(o, 30, 30); }); S.board.objs.push(...cp); S.sel = cp; S.clip = JSON.parse(JSON.stringify(cp)); commit(); renderChrome(); draw(); } }
     else if (ctrl && (k === '=' || k === '+')) { zoomBy(1.25); e.preventDefault(); }
