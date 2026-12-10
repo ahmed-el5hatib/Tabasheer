@@ -1581,8 +1581,18 @@
   }
   S.inkToShape = inkToShape;
   /* swimlanes: a lane is a normal object, so it saves, moves, resizes and exports like one */
+  /* pan just enough to bring an object on screen, keeping the zoom (used when a new lane is placed beside another one) */
+  function ensureVisible(o) {
+    const b = WB.bbox(o), v = S.board.view, m = 40;
+    const x0 = b.x * v.z + v.x, y0 = b.y * v.z + v.y, x1 = (b.x + b.w) * v.z + v.x, y1 = (b.y + b.h) * v.z + v.y;
+    if (x1 > W - m) v.x -= x1 - (W - m);
+    if (x0 < m) v.x += m - Math.min(x0, m);
+    if (y1 > H - m) v.y -= y1 - (H - m);
+    if (y0 < m) v.y += m - Math.min(y0, m);
+    touch();
+  }
   function addSwimlane(kind) {
-    const c = center(), vert = kind === 'v', n = S.board.objs.filter(o => o.t === 'swimlane').length + 1;
+    const c = center(), vert = kind === 'v', n = S.board.objs.filter(o => o.t === 'swimlane').length + 1; let beside = false;
     const o = vert
       ? { id: WB.uid(), t: 'swimlane', kind: 'v', x: Math.round(c.x - 220), y: Math.round(c.y - 260), w: 200, h: 520, text: 'Lane ' + n, layer: S.board.activeLayer }
       : { id: WB.uid(), t: 'swimlane', kind: 'h', x: Math.round(c.x - 320), y: Math.round(c.y - 110), w: 640, h: 220, text: 'Lane ' + n, layer: S.board.activeLayer };
@@ -1595,8 +1605,25 @@
       if (vert) { o.x = Math.round(x1 - band - pad); o.y = Math.round(y1 - pad); }
       else { o.x = Math.round(x1 - pad); o.y = Math.round(y1 - band - pad); }
       o.w = Math.round(x2 - o.x + pad); o.h = Math.round(y2 - o.y + pad);
+    } else {
+      /* a lane selected: the new lane goes beside it (below a horizontal lane, to the right of a vertical one), the same size and
+         aligned, instead of landing over the middle of the view on top of the lane you are working on */
+      const ref = S.sel.filter(x => x.t === 'swimlane' && !x.locked);
+      if (ref.length) {
+        let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+        for (const k of ref) { const b = WB.bbox(k); x1 = Math.min(x1, b.x); y1 = Math.min(y1, b.y); x2 = Math.max(x2, b.x + b.w); y2 = Math.max(y2, b.y + b.h); }
+        const gap = 24, last = ref[ref.length - 1];
+        if (vert) { o.x = Math.round(x2 + gap); o.y = Math.round(y1); }
+        else { o.y = Math.round(y2 + gap); o.x = Math.round(x1); }
+        /* beside a lane of the same kind, match its size so a stack of stages stays even; a lane of the other kind keeps its default size */
+        if (last.kind === o.kind) {
+          if (vert) { o.w = Math.round(last.w) || o.w; o.h = Math.round(y2 - y1) || o.h; }
+          else { o.w = Math.round(x2 - x1) || o.w; o.h = Math.round(last.h) || o.h; }
+        }
+        beside = true;
+      }
     }
-    S.board.objs.unshift(o); S.sel = [o]; commit(); renderChrome(); draw();
+    S.board.objs.unshift(o); S.sel = [o]; if (beside) ensureVisible(o); commit(); renderChrome(); draw();
     return o;
   }
   S.addSwimlane = addSwimlane;
