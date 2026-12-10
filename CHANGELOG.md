@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: a second connector dropped on the same spot of a lane edge no longer lands on the first one. Links into the same stage step along the edge until they find a free point, so two arrows into a stage stay separate and both keep following the lane when it moves.
 - Fix: two connectors between the same pair of objects no longer hide under each other. A link that runs both ways drew the second arrow exactly on top of the first, so its arrowhead and direction were invisible; attached connectors that share both ends are now drawn side by side, centred on the line they used to share, with a gap that follows the stroke width (28 px for the default 3 px line, wider for a thicker one) so the arrowheads clear each other. Elbow connectors and connectors with a free end are untouched.
 - New: a new lane lands beside the lane you have selected, below a horizontal one and to the right of a vertical one, lined up and the same size, with the view panning just enough to show it; before, it dropped over the middle of the view and could hide the lane you were working on. With shapes selected the lane still wraps them.
 - Fix: a copy of a stage keeps its arrows. Duplicating a lane, or copying and pasting a lane, a box or a group of them, dropped every connector's attachment, so a copied arrow came back unattached and collapsed to a point; the copied connectors now follow the copied objects, and only an end that pointed outside the copied set is let go.
