@@ -2,6 +2,8 @@
 // blocked hosts, publish script (dry run, real push to a local bare repo with a stand-in gh), and the in-app update UI with a stubbed bridge.
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), cp = require('child_process');
 const U = require('../updater.js'), P = require('../scripts/publish-release.js');
+/* the release tooling names the Setup exe and the source zip after the package version, so the fixtures follow it instead of pinning one */
+const VER = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version, VRE = VER.replace(/\./g, '\\.');
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('PASS ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
@@ -10,8 +12,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(U.compareVersions('1.2.0-rc.1', '1.2.0') < 0 && Number.isNaN(U.compareVersions('latest', '1.0.0')), 'pre-release is older than final; non-version tags are rejected');
   ok(U.configRepo({ repo: 'AbdulRahman-Whale/WhiteBoard_Clone' }) === 'AbdulRahman-Whale/WhiteBoard_Clone', 'repo from update-config.json');
   let bad = false; try { U.configRepo({ repo: 'x; rm -rf /' }); } catch (e) { bad = true; } ok(bad, 'malformed repo in config is rejected');
-  const cfgFile = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'update-config.json'), 'utf8')); ok(cfgFile.repo === 'AbdulRahman-Whale/WhiteBoard_Clone' && cfgFile.platforms && cfgFile.platforms.linux && cfgFile.platforms.linux.openReleasePage === true, 'shipped config points at the user\'s repository, with a Linux entry that opens the release page');
-  ok(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version === '1.2.5', 'package version is 1.2.5');
+  const cfgFile = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'update-config.json'), 'utf8'));
+  /* the same test ships in both repositories, which point their updater at different remotes, so compare with this checkout's origin instead of a fixed slug */
+  const originSlug = (() => { try { const u = cp.execSync('git config --get remote.origin.url', { cwd: path.join(__dirname, '..'), encoding: 'utf8' }).trim(); const m = /github\.com[:/]([^/]+)\/([^/.]+)/.exec(u); return m ? m[1] + '/' + m[2] : ''; } catch (e) { return ''; } })();
+  ok(/^[\w.-]+\/[\w.-]+$/.test(String(cfgFile.repo || '')) && (!originSlug || cfgFile.repo === originSlug) && cfgFile.platforms && cfgFile.platforms.linux && cfgFile.platforms.linux.openReleasePage === true, 'shipped config points at this repository (' + cfgFile.repo + ', origin ' + (originSlug || 'unknown') + '), with a Linux entry that opens the release page');
+  ok(/^\d+\.\d+\.\d+$/.test(VER), 'package version is a release version: ' + VER);
 
   // ---- mock GitHub
   const payload = crypto.randomBytes(300000), sha = crypto.createHash('sha256').update(payload).digest('hex');
@@ -72,7 +77,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const bare = path.join(tmp, 'remote.git'); cp.execSync('git init -q --bare -b main ' + bare); const seed = path.join(tmp, 'seed'); cp.execSync('git init -q -b main ' + seed + ' && cd ' + seed + ' && echo "# r" > README.md && mkdir notes && echo keep > notes/keep.txt && git add . && git -c user.name=a -c user.email=a@b commit -qm init && git push -q ' + bare + ' main');
   const log = path.join(tmp, 'gh.log'), made = path.join(tmp, 'made');
   fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\necho "$@" >> ${log}\ncase "$1 $2" in\n"auth status") [ -f ${tmp}/noauth ] && exit 1; exit 0;;\n"release view") [ -f ${made} ] && exit 0; exit 1;;\n"release create") cp "$5" ${tmp}/asset.zip; touch ${made}; echo "https://github.com/o/r/releases/tag/$3"; exit 0;;\nesac\nexit 0\n`, { mode: 0o755 });
-  const setup = path.join(sp, 'Whiteboard-Setup-1.2.5.exe'); fs.writeFileSync(setup, 'x');
+  const setup = path.join(sp, 'Whiteboard-Setup-' + VER + '.exe'); fs.writeFileSync(setup, 'x');
   const env = Object.assign({}, process.env, { PATH: bin + ':' + process.env.PATH, WB_TEST_CLONE_URL: bare, TMPDIR: sp }), script = path.join(__dirname, '..', 'scripts', 'publish-release.js');
   const sh = (a, input) => cp.spawnSync('node', [script, ...a], { env, encoding: 'utf8', input: input || '' });
   let o = sh(['o/r', '--dry-run', '--setup', setup]); const heads0 = cp.execSync('git --git-dir=' + bare + ' rev-parse main').toString();
@@ -87,7 +92,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(o.status === 0 && /Release created/.test(o.stdout), 'publish run succeeds after typing yes (' + (o.stderr || '').slice(0, 120) + ')');
   const chk2 = path.join(tmp, 'chk'); cp.execSync('git clone -q ' + bare + ' ' + chk2);
   ok(fs.existsSync(path.join(chk2, 'src/app.js')) && fs.existsSync(path.join(chk2, 'updater.js')) && !fs.existsSync(path.join(chk2, 'node_modules')) && !fs.existsSync(path.join(chk2, 'dist')) && /Whiteboard/.test(fs.readFileSync(path.join(chk2, 'README.md'), 'utf8')), 'source pushed to the repository (README replaced by the project README, no node_modules/dist)');
-  ok(/release create v1\.2\.5 .*Whiteboard-Setup-1\.2\.5\.exe .*Whiteboard-Source-1\.2\.5\.zip --repo o\/r --title Whiteboard 1\.2\.5/.test(gl) && /--target [0-9a-f]{40}/.test(gl), 'release v1.2.5 created with BOTH the Setup exe and the source zip attached (paths with spaces), pinned to the pushed commit');
+  ok(new RegExp('release create v' + VRE + ' .*Whiteboard-Setup-' + VRE + '\\.exe .*Whiteboard-Source-' + VRE + '\\.zip --repo o/r --title Whiteboard ' + VRE).test(gl) && /--target [0-9a-f]{40}/.test(gl), 'release v' + VER + ' created with BOTH the Setup exe and the source zip attached (paths with spaces), pinned to the pushed commit');
   ok(fs.existsSync(path.join(chk2, 'notes/keep.txt')), 'unrelated file already in the repository is preserved');
   const zt = cp.spawnSync('unzip', ['-t', path.join(tmp, 'asset.zip')], { encoding: 'utf8' }); ok(zt.status === 0 && /No errors/.test(zt.stdout), 'source zip asset is a valid zip (unzip -t)'); const zl = cp.spawnSync('unzip', ['-l', path.join(tmp, 'asset.zip')], { encoding: 'utf8' }).stdout; ok(/src\/app\.js/.test(zl) && /updater\.js/.test(zl) && !/node_modules|\.exe/.test(zl), 'source zip lists the app source, no node_modules or exe');
   o = sh(['o/r', '--setup', setup, '--yes']); ok(o.status === 4 && /already exists/.test(o.stderr), 'second run with the same tag refuses (no overwrite)');
