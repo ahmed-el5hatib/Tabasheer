@@ -694,5 +694,24 @@ WB.relink = (objs) => {
     if (o.a2) { const s = by.get(o.a2); if (s && WB.attachable(s)) { const p = WB.attPt(s, o.s2, o.f2); x2 = p[0]; y2 = p[1]; } else { delete o.a2; delete o.s2; delete o.f2; } }
     o.x = x1; o.y = y1; o.w = x2 - x1; o.h = y2 - y1;
   }
+  /* two connectors between the same pair of objects are drawn side by side, so a link that runs both ways stays visible instead of
+     hiding under its twin; each is shifted along the segment normal, by the same amount at both ends */
+  const pairs = new Map();
+  for (const o of objs) {
+    if (o.t !== 'shape' || !o.a1 || !o.a2 || o.kind === 'elbow' || !WB.LINES.includes(o.kind)) continue;
+    const k = o.a1 < o.a2 ? o.a1 + '|' + o.a2 : o.a2 + '|' + o.a1;
+    if (!pairs.has(k)) pairs.set(k, []);
+    pairs.get(k).push(o);
+  }
+  for (const list of pairs.values()) {
+    if (list.length < 2) continue;
+    list.forEach((o, i) => {
+      const off = (i - (list.length - 1) / 2) * 20, L = Math.hypot(o.w, o.h);
+      if (L < 1) return;
+      /* the normal must not depend on which end was drawn first, or the two ends of a two-way pair would move the same way */
+      const dir = o.w < 0 ? -1 : 1;
+      o.x += -o.h / L * off * dir; o.y += o.w / L * off * dir;
+    });
+  }
 };
 

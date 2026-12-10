@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: two connectors between the same pair of objects no longer hide under each other. A link that runs both ways drew the second arrow exactly on top of the first, so its arrowhead and direction were invisible; attached connectors that share both ends are now drawn side by side 20 px apart, centred on the line they used to share. Elbow connectors and connectors with a free end are untouched.
 - New: a new lane lands beside the lane you have selected, below a horizontal one and to the right of a vertical one, lined up and the same size, with the view panning just enough to show it; before, it dropped over the middle of the view and could hide the lane you were working on. With shapes selected the lane still wraps them.
 - Fix: a copy of a stage keeps its arrows. Duplicating a lane, or copying and pasting a lane, a box or a group of them, dropped every connector's attachment, so a copied arrow came back unattached and collapsed to a point; the copied connectors now follow the copied objects, and only an end that pointed outside the copied set is let go.
 - Fix: opening a saved board file keeps its lanes, stickers and connector attachments. The import check that guards a board file against bad content only knew the older object types, so a board saved with File > Save board and opened again came back without any lane or sticker, and connectors attached to a lane or a box came back as loose lines. The lane band, sticker size and the point a connector keeps along a lane edge are bounded on import as well.
