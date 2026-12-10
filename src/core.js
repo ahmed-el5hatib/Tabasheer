@@ -705,8 +705,10 @@ WB.relink = (objs) => {
   }
   for (const list of pairs.values()) {
     if (list.length < 2) continue;
+    /* the gap follows the stroke width, because the arrowhead grows with it and would otherwise touch the line beside it */
+    const gap = Math.round(20 + Math.max.apply(null, list.map(o => o.lw || 3)) * 2.5);
     list.forEach((o, i) => {
-      const off = (i - (list.length - 1) / 2) * 20, L = Math.hypot(o.w, o.h);
+      const off = (i - (list.length - 1) / 2) * gap, L = Math.hypot(o.w, o.h);
       if (L < 1) return;
       /* the normal must not depend on which end was drawn first, or the two ends of a two-way pair would move the same way */
       const dir = o.w < 0 ? -1 : 1;
