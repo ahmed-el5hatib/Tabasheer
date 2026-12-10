@@ -48,7 +48,8 @@ await pg.evaluate(()=>{const b=[...document.querySelectorAll('.menu.moregrid .mi
 const after=await pg.evaluate(()=>{const l=WB.app.board.objs[0];return {x:l.x,y:l.y,w:l.w,h:l.h};});
 ok(JSON.stringify(empty)===JSON.stringify(after),'an empty lane is left where it is ('+JSON.stringify(after)+')');
 // 5. the right-click menu offers it on a lane too
-const pt=await pg.evaluate((ids)=>{const S=WB.app,o=S.board.objs.find(x=>x.id===ids.h),v=S.board.view;return {x:(o.x+o.w/2)*v.z+v.x,y:(o.y+o.h/2)*v.z+v.y};},ids);
+await pg.evaluate(()=>WB.app.fitView());await sleep(250); /* adding a lane can pan the view, so fit everything before clicking a lane */
+const pt=await pg.evaluate((ids)=>{const S=WB.app,o=S.board.objs.find(x=>x.id===ids.h),v=S.board.view,r=document.getElementById('board').getBoundingClientRect();return {x:r.left+(o.x+o.w/2)*v.z+v.x,y:r.top+(o.y+o.h/2)*v.z+v.y};},ids);
 await pg.mouse.click(pt.x,pt.y,{button:'right'});await sleep(350);
 const ctx=await pg.evaluate(()=>[...document.querySelectorAll('.menu button, .menu .mi')].map(b=>b.textContent.trim()));
 ok(ctx.includes('Fit lane to contents'),'the right-click menu offers Fit lane to contents on a lane ('+ctx.length+' items)');
