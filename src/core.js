@@ -680,7 +680,22 @@ WB.attachAt = (objs, line, which, pt, tol) => {
     const s = objs[i]; if (!WB.attachable(s) || s === line) continue;
     if (pt.x < s.x - tol || pt.x > s.x + s.w + tol || pt.y < s.y - tol || pt.y > s.y + s.h + tol) continue;
     let best = 0, bd = 1e18; WB.sites(s).forEach((p, j) => { const d = Math.hypot(p[0] - pt.x, p[1] - pt.y); if (d < bd) { bd = d; best = j; } });
-    line[k] = s.id; line[sk] = best; if (s.t === 'swimlane') line[fk] = WB.laneFrac(s, best, pt); return true;
+    line[k] = s.id; line[sk] = best;
+    if (s.t === 'swimlane') {
+      /* a second link into the same stage should not land on the point the first one already uses, so step along the edge until the point is free */
+      const used = [];
+      for (const o of objs) {
+        if (o === line || o.t !== 'shape' || !WB.LINES.includes(o.kind)) continue;
+        if (o.a1 === s.id && o.s1 === best && typeof o.f1 === 'number') used.push(o.f1);
+        if (o.a2 === s.id && o.s2 === best && typeof o.f2 === 'number') used.push(o.f2);
+      }
+      let f = WB.laneFrac(s, best, pt);
+      if (used.some(v => Math.abs(v - f) < 0.07)) {
+        for (let i = 1; i <= 5; i++) { const c = f + 0.09 * i; if (c <= 0.96 && !used.some(v => Math.abs(v - c) < 0.07)) { f = c; break; } const d = f - 0.09 * i; if (d >= 0.04 && !used.some(v => Math.abs(v - d) < 0.07)) { f = d; break; } }
+      }
+      line[fk] = f;
+    }
+    return true;
   }
   return false;
 };
