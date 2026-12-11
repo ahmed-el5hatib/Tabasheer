@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: a pair of arrows between two boxes drawn at an angle now meets both boxes. The two runs are shifted square to the line so they sit side by side, which on a diagonal left each end floating a few pixels clear of the box it was attached to; each end is now pulled back onto that box's border at the nearest crossing, so both arrows start and stop on the shapes. Straight and upright pairs are unchanged.
 - Fix: a second connector dropped on the same spot of a lane edge no longer lands on the first one. Links into the same stage step along the edge until they find a free point, so two arrows into a stage stay separate and both keep following the lane when it moves.
 - Fix: two connectors between the same pair of objects no longer hide under each other. A link that runs both ways drew the second arrow exactly on top of the first, so its arrowhead and direction were invisible; attached connectors that share both ends are now drawn side by side, centred on the line they used to share, with a gap that follows the stroke width (28 px for the default 3 px line, wider for a thicker one) so the arrowheads clear each other. Elbow connectors and connectors with a free end are untouched.
 - New: a new lane lands beside the lane you have selected, below a horizontal one and to the right of a vertical one, lined up and the same size, with the view panning just enough to show it; before, it dropped over the middle of the view and could hide the lane you were working on. With shapes selected the lane still wraps them.

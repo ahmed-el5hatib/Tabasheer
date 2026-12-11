@@ -699,6 +699,20 @@ WB.attachAt = (objs, line, which, pt, tol) => {
   }
   return false;
 };
+/* The point where the line through (x0,y0)-(x1,y1) crosses the border of shape s, nearest to the anchor `near`; null when the line misses the shape. */
+WB.borderPt = (x0, y0, x1, y1, s, near) => {
+  const dx = x1 - x0, dy = y1 - y0; let t0 = -1e9, t1 = 1e9;
+  const slab = (p, d, lo, hi) => {
+    if (Math.abs(d) < 1e-9) return p >= lo && p <= hi;
+    const a = (lo - p) / d, b = (hi - p) / d;
+    t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+    return t0 <= t1;
+  };
+  if (!slab(x0, dx, s.x, s.x + s.w) || !slab(y0, dy, s.y, s.y + s.h) || t0 > t1) return null;
+  const A = [x0 + dx * t0, y0 + dy * t0], B = [x0 + dx * t1, y0 + dy * t1];
+  if (!near) return A;
+  return Math.hypot(A[0] - near[0], A[1] - near[1]) <= Math.hypot(B[0] - near[0], B[1] - near[1]) ? A : B;
+};
 WB.relink = (objs) => {
   let by = null;
   for (const o of objs) {
@@ -728,6 +742,16 @@ WB.relink = (objs) => {
       /* the normal must not depend on which end was drawn first, or the two ends of a two-way pair would move the same way */
       const dir = o.w < 0 ? -1 : 1;
       o.x += -o.h / L * off * dir; o.y += o.w / L * off * dir;
+      /* the shift is square to the run, so on a diagonal pair an end would float clear of the box it is attached to; pull each end back onto
+         that box's border, keeping the crossing nearest the anchor, so both lines still start and stop on the shapes */
+      for (const end of ['a1', 'a2']) {
+        const s = by.get(o[end]);
+        if (!s || s.t !== 'shape' || !WB.isClosed(s)) continue;
+        const p = WB.borderPt(o.x, o.y, o.x + o.w, o.y + o.h, s, WB.attPt(s, end === 'a1' ? o.s1 : o.s2));
+        if (!p) continue;
+        if (end === 'a1') { o.w += o.x - p[0]; o.h += o.y - p[1]; o.x = p[0]; o.y = p[1]; }
+        else { o.w = p[0] - o.x; o.h = p[1] - o.y; }
+      }
     });
   }
 };
