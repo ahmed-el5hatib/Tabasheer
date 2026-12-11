@@ -15,7 +15,7 @@ WB.PEN_LEVELS = [0.25, 0.5, 1, 1.5, 2, 3, 4, 5, 6.5, 8]; /* levels 1-6 measured 
 WB.HL_LEVELS = [2, 3, 4, 6, 7, 8, 10, 12, 14, 16]; /* highlighter visible widths, same measurement; colour yellow at ~0.6 opacity (254,254,153 on white) */
 WB.LINES = ['line', 'arrow', 'darrow', 'dashed', 'elbow'];
 /* Elbow routing follows the glued sides: a connector leaving a top/bottom side (site 1 or 2) starts vertical, one arriving at a top/bottom side ends vertical. Unglued ends keep the old horizontal-first Z shape. */
-WB.elbowPts = (o) => { const x2 = o.x + o.w, y2 = o.y + o.h, v1 = o.a1 && (o.s1 === 1 || o.s1 === 2), v2 = o.a2 && (o.s2 === 1 || o.s2 === 2);
+WB.elbowPts = (o) => { if (o.ep && o.ep.length === 4) return o.ep; const x2 = o.x + o.w, y2 = o.y + o.h, v1 = o.a1 && (o.s1 === 1 || o.s1 === 2), v2 = o.a2 && (o.s2 === 1 || o.s2 === 2);
   if (v1 && v2) { const my = o.y + o.h / 2; return [[o.x, o.y], [o.x, my], [x2, my], [x2, y2]]; }
   if (!v1 && v2) return [[o.x, o.y], [x2, o.y], [x2, y2], [x2, y2]];
   if (v1 && !v2) return [[o.x, o.y], [o.x, y2], [x2, y2], [x2, y2]];
@@ -715,6 +715,7 @@ WB.borderPt = (x0, y0, x1, y1, s, near) => {
 };
 WB.relink = (objs) => {
   let by = null;
+  for (const o of objs) if (o.t === 'shape' && o.kind === 'elbow') delete o.ep;
   for (const o of objs) {
     if (o.t !== 'shape' || !(o.a1 || o.a2) || !WB.LINES.includes(o.kind)) continue;
     by = by || new Map(objs.map(x => [x.id, x]));
@@ -724,10 +725,10 @@ WB.relink = (objs) => {
     o.x = x1; o.y = y1; o.w = x2 - x1; o.h = y2 - y1;
   }
   /* two connectors between the same pair of objects are drawn side by side, so a link that runs both ways stays visible instead of
-     hiding under its twin; each is shifted along the segment normal, by the same amount at both ends */
+     hiding under its twin; each is shifted square to the run it follows, by the same amount at both ends */
   const pairs = new Map();
   for (const o of objs) {
-    if (o.t !== 'shape' || !o.a1 || !o.a2 || o.kind === 'elbow' || !WB.LINES.includes(o.kind)) continue;
+    if (o.t !== 'shape' || !o.a1 || !o.a2 || !WB.LINES.includes(o.kind)) continue;
     const k = o.a1 < o.a2 ? o.a1 + '|' + o.a2 : o.a2 + '|' + o.a1;
     if (!pairs.has(k)) pairs.set(k, []);
     pairs.get(k).push(o);
@@ -737,11 +738,26 @@ WB.relink = (objs) => {
     /* the gap follows the stroke width, because the arrowhead grows with it and would otherwise touch the line beside it */
     const gap = Math.round(20 + Math.max.apply(null, list.map(o => o.lw || 3)) * 2.5);
     list.forEach((o, i) => {
-      const off = (i - (list.length - 1) / 2) * gap, L = Math.hypot(o.w, o.h);
+      const off = (i - (list.length - 1) / 2) * gap;
+      /* the shift is worked out from the direction the pair was drawn in, smallest id first, so both ends of a two-way pair move the same way */
+      const sg = o.a1 < o.a2 ? 1 : -1, dx = o.w * sg, dy = o.h * sg, L = Math.hypot(dx, dy);
       if (L < 1) return;
-      /* the normal must not depend on which end was drawn first, or the two ends of a two-way pair would move the same way */
-      const dir = o.w < 0 ? -1 : 1;
-      o.x += -o.h / L * off * dir; o.y += o.w / L * off * dir;
+      const nx = -dy / L * off, ny = dx / L * off;
+      if (o.kind === 'elbow') {
+        /* an elbow route is built from its two ends, so moving only the ends would leave the two routes sharing their middle leg; the whole
+           route moves, and each end is then pulled back onto the box it is glued to along the segment that leaves it */
+        const q = WB.elbowPts(o).map((p) => [p[0] + nx, p[1] + ny]);
+        const s1 = by.get(o.a1), s2 = by.get(o.a2);
+        const c1 = s1 && s1.t === 'shape' && WB.isClosed(s1) ? WB.borderPt(q[0][0], q[0][1], q[1][0], q[1][1], s1, WB.attPt(s1, o.s1)) : null;
+        const c2 = s2 && s2.t === 'shape' && WB.isClosed(s2) ? WB.borderPt(q[3][0], q[3][1], q[2][0], q[2][1], s2, WB.attPt(s2, o.s2)) : null;
+        if (c1) { q[0][0] = c1[0]; q[0][1] = c1[1]; }
+        if (c2) { q[3][0] = c2[0]; q[3][1] = c2[1]; }
+        /* kept off the saved board: relink works it out again on every render */
+        Object.defineProperty(o, 'ep', { value: q, enumerable: false, writable: true, configurable: true });
+        o.x = q[0][0]; o.y = q[0][1]; o.w = q[3][0] - q[0][0]; o.h = q[3][1] - q[0][1];
+        return;
+      }
+      o.x += nx; o.y += ny;
       /* the shift is square to the run, so on a diagonal pair an end would float clear of the box it is attached to; pull each end back onto
          that box's border, keeping the crossing nearest the anchor, so both lines still start and stop on the shapes */
       for (const end of ['a1', 'a2']) {
