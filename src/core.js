@@ -742,11 +742,13 @@ WB.relink = (objs) => {
       /* the shift is worked out from the direction the pair was drawn in, smallest id first, so both ends of a two-way pair move the same way */
       const sg = o.a1 < o.a2 ? 1 : -1, dx = o.w * sg, dy = o.h * sg, L = Math.hypot(dx, dy);
       if (L < 1) return;
-      const nx = -dy / L * off, ny = dx / L * off;
+      const ux = -dy / L, uy = dx / L, nx = ux * off, ny = uy * off;
       if (o.kind === 'elbow') {
         /* an elbow route is built from its two ends, so moving only the ends would leave the two routes sharing their middle leg; the whole
-           route moves, and each end is then pulled back onto the box it is glued to along the segment that leaves it */
-        const q = WB.elbowPts(o).map((p) => [p[0] + nx, p[1] + ny]);
+           route moves, and each end is then pulled back onto the box it is glued to along the segment that leaves it. The move is squared
+           off rather than taken square to the run, so every leg of the two routes keeps the same gap instead of one leg closing up. */
+        const ex = ux === 0 ? 0 : (ux < 0 ? -1 : 1) * off, ey = uy === 0 ? 0 : (uy < 0 ? -1 : 1) * off;
+        const q = WB.elbowPts(o).map((p) => [p[0] + ex, p[1] + ey]);
         const s1 = by.get(o.a1), s2 = by.get(o.a2);
         const c1 = s1 && s1.t === 'shape' && WB.isClosed(s1) ? WB.borderPt(q[0][0], q[0][1], q[1][0], q[1][1], s1, WB.attPt(s1, o.s1)) : null;
         const c2 = s2 && s2.t === 'shape' && WB.isClosed(s2) ? WB.borderPt(q[3][0], q[3][1], q[2][0], q[2][1], s2, WB.attPt(s2, o.s2)) : null;

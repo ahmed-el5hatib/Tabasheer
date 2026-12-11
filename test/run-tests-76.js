@@ -39,8 +39,8 @@ for (const [o, s1, s2] of [[d1, A, D], [d2, D, A]]) {
   assert.ok(onBorder([o.x + o.w, o.y + o.h], s2, eps), o.id + ' stops on the border of ' + s2.id + ' (' + (o.x + o.w) + ',' + (o.y + o.h) + ')');
 }
 const q1 = WB.elbowPts(d1), q2 = WB.elbowPts(d2);
-assert.ok(Math.abs(q1[1][0] - q2[1][0]) > 5, 'the two diagonal routes keep their own middle leg (' + q1[1][0] + ' vs ' + q2[1][0] + ')');
-assert.ok(Math.abs(q1[0][1] - q2[3][1]) > 5, 'their first legs are apart as well (' + q1[0][1] + ' vs ' + q2[3][1] + ')');
+assert.ok(Math.abs(Math.abs(q1[1][0] - q2[1][0]) - 28) < eps, 'the two diagonal routes keep their own middle leg, 28 px apart (' + q1[1][0] + ' vs ' + q2[1][0] + ')');
+assert.ok(Math.abs(Math.abs(q1[0][1] - q2[3][1]) - 28) < eps, 'their first legs are 28 px apart as well (' + q1[0][1] + ' vs ' + q2[3][1] + ')');
 // relink runs on every render, so a second pass must not creep
 const snap = () => [d1.x, d1.y, d1.x + d1.w, d1.y + d1.h, d2.x, d2.y, d2.x + d2.w, d2.y + d2.h].map((v) => +v.toFixed(6));
 const once = snap(); WB.relink([A, D, d1, d2]);
