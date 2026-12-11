@@ -38,6 +38,33 @@ const h1 = line('h1', 'A', 0, 'B', 3), h2 = line('h2', 'B', 3, 'A', 0);
 WB.relink([A, B, h1, h2]);
 assert.ok(Math.abs(h1.x - 240) < 1e-6 && Math.abs(h1.y - 121) < 1e-6, 'the top run starts on the right edge of the left box (' + h1.x + ',' + h1.y + ')');
 assert.ok(Math.abs(h2.x + h2.w - 240) < 1e-6 && Math.abs(h2.y + h2.h - 149) < 1e-6, 'the bottom run ends on the same edge (' + (h2.x + h2.w) + ',' + (h2.y + h2.h) + ')');
+// a four-link fan keeps its order on every kind of side, so no two of its runs cross
+const fan = (a, sa, b, sb) => [1, 2, 3, 4].map((n) => line('f' + n, a, sa, b, sb));
+const cross2 = (p, q, r, s) => {
+  const d = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]);
+  const d1 = d(r, s, p), d2 = d(r, s, q), d3 = d(p, q, r), d4 = d(p, q, s);
+  return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
+};
+const noCross = (list, tag) => {
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const o = list[i], q = list[j];
+    assert.ok(!cross2([o.x, o.y], [o.x + o.w, o.y + o.h], [q.x, q.y], [q.x + q.w, q.y + q.h]), tag + ': ' + o.id + ' and ' + q.id + ' do not cross');
+  }
+};
+// stacked boxes: the fan slides along the two horizontal sides
+const S = { id: 'S', t: 'shape', kind: 'rect', x: 60, y: 400, w: 180, h: 90 };
+const vf = fan('A', 1, 'S', 2);
+WB.relink([A, S, ...vf]);
+const vx = vf.map((o) => +(o.a1 === 'A' ? o.x : o.x + o.w).toFixed(3));
+assert.strictEqual(new Set(vx).size, 4, 'the four ends sit at four places along the horizontal sides (' + vx.join(',') + ')');
+noCross(vf, 'stacked boxes');
+// side by side but attached to a side and a top: still no crossing
+const T = { id: 'T', t: 'shape', kind: 'rect', x: 420, y: 330, w: 180, h: 90 };
+const mf = fan('A', 0, 'T', 2);
+WB.relink([A, T, ...mf]);
+noCross(mf, 'right side to top side');
+const my = mf.map((o) => +(o.a1 === 'A' ? o.y : o.y + o.h).toFixed(3));
+assert.strictEqual(new Set(my).size, 4, 'the four ends sit at four places along the vertical sides (' + my.join(',') + ')');
 // a lone connector is untouched
 const solo = line('s1', 'A', 0, 'C', 3); WB.relink([A, C, solo]);
 assert.ok(Math.abs(solo.x - 240) < 1e-6 && Math.abs(solo.y - 135) < 1e-6, 'a single connector still leaves the middle of the side');
