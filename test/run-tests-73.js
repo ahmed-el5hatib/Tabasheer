@@ -38,7 +38,7 @@ ok(geo.pair.length===2&&Math.abs(Math.abs(geo.pair[0].y-geo.pair[1].y)-28)<0.01,
 ok(geo.pair.length===2&&Math.abs((geo.pair[0].y+geo.pair[1].y)/2-geo.single.midA)<0.01,'the pair straddles the original line instead of moving away from it');
 ok(geo.fan.length===3&&Math.abs(geo.fan[1]-geo.single.midA)<0.01&&Math.abs(geo.fan[0]-geo.single.midA+28)<0.01&&Math.abs(geo.fan[2]-geo.single.midA-28)<0.01,'three connectors fan out -28, 0, +28 ('+JSON.stringify(geo.fan)+')');
 ok(JSON.stringify(geo.free.one)===JSON.stringify(geo.free.two)&&geo.free.one[0]===260&&geo.free.one[1]===240,'two connectors that only share their start box are not shifted ('+JSON.stringify(geo.free)+')');
-ok(geo.elbows[0]===geo.elbows[1],'elbow connectors are left alone ('+JSON.stringify(geo.elbows)+')');
+ok(Math.abs(Math.abs(geo.elbows[0]-geo.elbows[1])-28)<0.01,'two elbow connectors are spaced like the straight ones ('+JSON.stringify(geo.elbows)+')');
 const thick=await pg.evaluate(()=>{const S=WB.app,b=S.board;
   const A={id:'TA',t:'shape',kind:'rect',x:100,y:900,w:160,h:80,fill:'#cfe6fb',text:'',layer:b.activeLayer};
   const B={id:'TB',t:'shape',kind:'rect',x:420,y:900,w:160,h:80,fill:'#b8e6a0',text:'',layer:b.activeLayer};
