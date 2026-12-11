@@ -713,6 +713,13 @@ WB.borderPt = (x0, y0, x1, y1, s, near) => {
   if (!near) return A;
   return Math.hypot(A[0] - near[0], A[1] - near[1]) <= Math.hypot(B[0] - near[0], B[1] - near[1]) ? A : B;
 };
+/* The nearest point on a box's border to p, for when the shifted line of a fan misses the box altogether. */
+WB.nearestBorder = (p, s) => {
+  const cx = Math.max(s.x, Math.min(s.x + s.w, p[0])), cy = Math.max(s.y, Math.min(s.y + s.h, p[1]));
+  if (cx !== p[0] || cy !== p[1]) return [cx, cy];
+  const dl = p[0] - s.x, dr = s.x + s.w - p[0], dt = p[1] - s.y, db = s.y + s.h - p[1], m = Math.min(dl, dr, dt, db);
+  return m === dl ? [s.x, p[1]] : m === dr ? [s.x + s.w, p[1]] : m === dt ? [p[0], s.y] : [p[0], s.y + s.h];
+};
 WB.relink = (objs) => {
   let by = null;
   for (const o of objs) if (o.t === 'shape' && o.kind === 'elbow') delete o.ep;
@@ -750,8 +757,8 @@ WB.relink = (objs) => {
         const ex = ux === 0 ? 0 : (ux < 0 ? -1 : 1) * off, ey = uy === 0 ? 0 : (uy < 0 ? -1 : 1) * off;
         const q = WB.elbowPts(o).map((p) => [p[0] + ex, p[1] + ey]);
         const s1 = by.get(o.a1), s2 = by.get(o.a2);
-        const c1 = s1 && s1.t === 'shape' && WB.isClosed(s1) ? WB.borderPt(q[0][0], q[0][1], q[1][0], q[1][1], s1, WB.attPt(s1, o.s1)) : null;
-        const c2 = s2 && s2.t === 'shape' && WB.isClosed(s2) ? WB.borderPt(q[3][0], q[3][1], q[2][0], q[2][1], s2, WB.attPt(s2, o.s2)) : null;
+        const c1 = WB.attachable(s1) ? (WB.borderPt(q[0][0], q[0][1], q[1][0], q[1][1], s1, WB.attPt(s1, o.s1)) || WB.nearestBorder(q[0], s1)) : null;
+        const c2 = WB.attachable(s2) ? (WB.borderPt(q[3][0], q[3][1], q[2][0], q[2][1], s2, WB.attPt(s2, o.s2)) || WB.nearestBorder(q[3], s2)) : null;
         if (c1) { q[0][0] = c1[0]; q[0][1] = c1[1]; }
         if (c2) { q[3][0] = c2[0]; q[3][1] = c2[1]; }
         /* kept off the saved board: relink works it out again on every render */
@@ -764,9 +771,9 @@ WB.relink = (objs) => {
          that box's border, keeping the crossing nearest the anchor, so both lines still start and stop on the shapes */
       for (const end of ['a1', 'a2']) {
         const s = by.get(o[end]);
-        if (!s || s.t !== 'shape' || !WB.isClosed(s)) continue;
-        const p = WB.borderPt(o.x, o.y, o.x + o.w, o.y + o.h, s, WB.attPt(s, end === 'a1' ? o.s1 : o.s2));
-        if (!p) continue;
+        if (!WB.attachable(s)) continue;
+        const ex2 = end === 'a1' ? o.x : o.x + o.w, ey2 = end === 'a1' ? o.y : o.y + o.h;
+        const p = WB.borderPt(o.x, o.y, o.x + o.w, o.y + o.h, s, WB.attPt(s, end === 'a1' ? o.s1 : o.s2)) || WB.nearestBorder([ex2, ey2], s);
         if (end === 'a1') { o.w += o.x - p[0]; o.h += o.y - p[1]; o.x = p[0]; o.y = p[1]; }
         else { o.w = p[0] - o.x; o.h = p[1] - o.y; }
       }
