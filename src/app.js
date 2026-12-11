@@ -1534,7 +1534,9 @@
     if (!lanes.length) { toast('Select a lane to fit it'); return; }
     let n = 0;
     for (const l of lanes) {
-      const kids = laneKids(l); if (!kids.length) continue;
+      /* a connector that leaves the stage is not part of what the stage holds: its bounding box runs out to the object it points at, and
+         wrapping that would drag the stage over its neighbour */
+      const kids = laneKids(l).filter(k => !(k.t === 'shape' && WB.LINES.includes(k.kind))); if (!kids.length) continue;
       const band = l.band || 30, pad = 24;
       let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
       for (const k of kids) { const b = WB.bbox(k); x1 = Math.min(x1, b.x); y1 = Math.min(y1, b.y); x2 = Math.max(x2, b.x + b.w); y2 = Math.max(y2, b.y + b.h); }

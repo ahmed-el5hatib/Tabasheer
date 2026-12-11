@@ -39,6 +39,22 @@ const vfit=await pg.evaluate((ids)=>{const S=WB.app;const l=S.board.objs.find(o=
   return {lx:Math.round(l.x),ly:Math.round(l.y),w:Math.round(l.w),h:Math.round(l.h),c:{x:Math.round(c.x),y:Math.round(c.y),h:Math.round(c.h)}};},ids);
 ok(vfit.lx+vfit.w===vfit.c.x+120+24,'the vertical lane ends one padding step right of its box ('+(vfit.lx+vfit.w)+' = '+vfit.c.x+'+120+24)');
 ok(vfit.lx+30<=vfit.c.x,'the vertical band sits left of the box (band ends '+(vfit.lx+30)+', box at '+vfit.c.x+')');
+// 3b. a connector that leaves the stage does not stretch it: the stage wraps its boxes, not the arrow's far end
+const out=await pg.evaluate(()=>{const S=WB.app,b=S.board;
+  const L={id:'FL',t:'swimlane',kind:'h',x:900,y:900,w:520,h:240,band:30,text:'Stage',layer:b.activeLayer};
+  const P={id:'P1',t:'shape',kind:'rect',x:960,y:960,w:120,h:70,fill:'#cfe6fb',stroke:'#1f1f1f',text:'A',layer:b.activeLayer};
+  const Q={id:'P2',t:'shape',kind:'rect',x:1140,y:960,w:120,h:70,fill:'#b8e6a0',stroke:'#1f1f1f',text:'B',layer:b.activeLayer};
+  const R={id:'P3',t:'shape',kind:'rect',x:960,y:1220,w:120,h:70,fill:'#ffe6a1',stroke:'#1f1f1f',text:'outside',layer:b.activeLayer};
+  b.objs.push(L,P,Q,R);
+  b.objs.push({id:'AX',t:'shape',kind:'arrow',x:0,y:0,w:0,h:0,a1:'P2',s1:1,a2:'P3',s2:2,layer:b.activeLayer});
+  WB.relink(b.objs);
+  S.sel=[L];S.renderChrome();S.render();
+  return {lx:Math.round(L.x),ly:Math.round(L.y),lw:Math.round(L.w),lh:Math.round(L.h)};});
+await pg.evaluate(()=>document.getElementById('tMore').click());await sleep(250);
+await pg.evaluate(()=>{const b=[...document.querySelectorAll('.menu.moregrid .mi')].find(x=>x.textContent.trim()==='Fit lane to contents');b.click();});await sleep(350);
+const fitted=await pg.evaluate(()=>{const l=WB.app.board.objs.find(o=>o.id==='FL');return {x:Math.round(l.x),y:Math.round(l.y),w:Math.round(l.w),h:Math.round(l.h)};});
+ok(fitted.x===960-24&&fitted.x+fitted.w===1140+120+24,'the stage wraps its two boxes left to right ('+JSON.stringify(fitted)+')');
+ok(fitted.y+30<=960&&fitted.y+fitted.h===960+70+24,'the stage ends one padding step below its lowest box, not at the far end of the arrow ('+(fitted.y+fitted.h)+' against '+(960+70+24)+')');
 // 4. an empty lane is left alone and says so
 const empty=await pg.evaluate(()=>{const S=WB.app;S.addSwimlane('h');const l=S.board.objs[0];l.x=2000;l.y=2000;l.w=400;l.h=200;S.sel=[l];S.renderChrome();S.render();
   const before={x:l.x,y:l.y,w:l.w,h:l.h};
