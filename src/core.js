@@ -713,12 +713,17 @@ WB.borderPt = (x0, y0, x1, y1, s, near) => {
   if (!near) return A;
   return Math.hypot(A[0] - near[0], A[1] - near[1]) <= Math.hypot(B[0] - near[0], B[1] - near[1]) ? A : B;
 };
-/* The nearest point on a box's border to p, for when the shifted line of a fan misses the box altogether. */
-WB.nearestBorder = (p, s) => {
-  const cx = Math.max(s.x, Math.min(s.x + s.w, p[0])), cy = Math.max(s.y, Math.min(s.y + s.h, p[1]));
-  if (cx !== p[0] || cy !== p[1]) return [cx, cy];
-  const dl = p[0] - s.x, dr = s.x + s.w - p[0], dt = p[1] - s.y, db = s.y + s.h - p[1], m = Math.min(dl, dr, dt, db);
-  return m === dl ? [s.x, p[1]] : m === dr ? [s.x + s.w, p[1]] : m === dt ? [p[0], s.y] : [p[0], s.y + s.h];
+/* Where the line through (x0,y0)-(x1,y1) meets the side of s a connector is glued to, kept inside that side. Keeping the end on its own
+   side is what stops a fanned pair from crossing itself: each member only slides along the side it was dropped on, so the order of the
+   two members is the same at both ends. */
+WB.sidePt = (x0, y0, x1, y1, s, site) => {
+  const j = ((site | 0) % 4 + 4) % 4, dx = x1 - x0, dy = y1 - y0;
+  if (j === 0 || j === 3) {
+    const x = j === 0 ? s.x + s.w : s.x, y = Math.abs(dx) < 1e-9 ? y0 : y0 + dy * ((x - x0) / dx);
+    return [x, Math.max(s.y, Math.min(s.y + s.h, y))];
+  }
+  const y = j === 1 ? s.y + s.h : s.y, x = Math.abs(dy) < 1e-9 ? x0 : x0 + dx * ((y - y0) / dy);
+  return [Math.max(s.x, Math.min(s.x + s.w, x)), y];
 };
 WB.relink = (objs) => {
   let by = null;
@@ -757,8 +762,8 @@ WB.relink = (objs) => {
         const ex = ux === 0 ? 0 : (ux < 0 ? -1 : 1) * off, ey = uy === 0 ? 0 : (uy < 0 ? -1 : 1) * off;
         const q = WB.elbowPts(o).map((p) => [p[0] + ex, p[1] + ey]);
         const s1 = by.get(o.a1), s2 = by.get(o.a2);
-        const c1 = WB.attachable(s1) ? (WB.borderPt(q[0][0], q[0][1], q[1][0], q[1][1], s1, WB.attPt(s1, o.s1)) || WB.nearestBorder(q[0], s1)) : null;
-        const c2 = WB.attachable(s2) ? (WB.borderPt(q[3][0], q[3][1], q[2][0], q[2][1], s2, WB.attPt(s2, o.s2)) || WB.nearestBorder(q[3], s2)) : null;
+        const c1 = WB.attachable(s1) ? WB.sidePt(q[0][0], q[0][1], q[1][0], q[1][1], s1, o.s1) : null;
+        const c2 = WB.attachable(s2) ? WB.sidePt(q[3][0], q[3][1], q[2][0], q[2][1], s2, o.s2) : null;
         if (c1) { q[0][0] = c1[0]; q[0][1] = c1[1]; }
         if (c2) { q[3][0] = c2[0]; q[3][1] = c2[1]; }
         /* kept off the saved board: relink works it out again on every render */
@@ -772,8 +777,7 @@ WB.relink = (objs) => {
       for (const end of ['a1', 'a2']) {
         const s = by.get(o[end]);
         if (!WB.attachable(s)) continue;
-        const ex2 = end === 'a1' ? o.x : o.x + o.w, ey2 = end === 'a1' ? o.y : o.y + o.h;
-        const p = WB.borderPt(o.x, o.y, o.x + o.w, o.y + o.h, s, WB.attPt(s, end === 'a1' ? o.s1 : o.s2)) || WB.nearestBorder([ex2, ey2], s);
+        const p = WB.sidePt(o.x, o.y, o.x + o.w, o.y + o.h, s, end === 'a1' ? o.s1 : o.s2);
         if (end === 'a1') { o.w += o.x - p[0]; o.h += o.y - p[1]; o.x = p[0]; o.y = p[1]; }
         else { o.w = p[0] - o.x; o.h = p[1] - o.y; }
       }
