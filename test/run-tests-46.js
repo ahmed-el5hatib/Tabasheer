@@ -62,6 +62,20 @@ ok(gs2.length===2&&!gs2[0]&&!gs2[1],'Ctrl+Shift+G ungroups the selection');
 await clickWorld(200,420);await clickWorld(80,80);s=await st();
 ok(s.sel.length===1,'after ungrouping a click selects one object');
 
+// Move selection takes a stage's boxes with it, so a stage and its contents never end up on different layers
+const mv=await pg.evaluate(()=>{const S=WB.app,b=S.board;
+  const base=b.layers[0].id, top=b.layers[b.layers.length-1].id;
+  const L={id:'ML',t:'swimlane',kind:'h',x:1200,y:900,w:420,h:200,band:30,text:'Stage',layer:base};
+  const K={id:'MK',t:'shape',kind:'rect',x:1260,y:960,w:100,h:60,fill:'#cfe6fb',stroke:'#1f1f1f',text:'in',layer:base};
+  b.objs.push(L,K);b.activeLayer=top;S.sel=[L];S.renderChrome();S.render();
+  return {base,top};});
+await pg.click('#tMore');await sleep(300);
+await pg.evaluate(()=>{const b=[...document.querySelectorAll('.menu.moregrid .mi')].find(x=>x.textContent.trim()==='Layers');if(b)b.click();});await sleep(300);
+await pg.evaluate(()=>{const S=WB.app;S.sel=[S.board.objs.find(o=>o.id==='ML')];S.renderChrome();S.render();});
+await pg.evaluate(()=>document.getElementById('lpMoveSel').click());await sleep(250);
+const moved=await pg.evaluate(()=>({lane:WB.app.board.objs.find(o=>o.id==='ML').layer,kid:WB.app.board.objs.find(o=>o.id==='MK').layer}));
+ok(moved.lane===mv.top&&moved.kid===mv.top,'Move selection takes the stage and its box to the active layer ('+JSON.stringify(moved)+')');
+await pg.evaluate(()=>{const b=WB.app.board;b.objs=b.objs.filter(o=>o.id!=='ML'&&o.id!=='MK');WB.app.commit();WB.app.render();}); /* leave the board as the saved-board check below expects it */
 await sleep(900);
 await pg.reload();await pg.waitForSelector('body[data-ready]');await sleep(500);
 const saved=await pg.evaluate(()=>{const d=WB.app.data,b=d.boards[d.order[0]];return{layers:b.layers.length,grouped:b.objs.filter(o=>o.g).length,onLayer:b.objs.filter(o=>o.layer).length};});
