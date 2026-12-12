@@ -707,7 +707,10 @@
       }
       panel.append(list, h('div', { class: 'lpfoot' },
         h('button', { class: 'btn', id: 'lpAdd', onclick: () => { const L = { id: WB.uid(), name: 'Layer ' + (b.layers.length + 1), visible: true, locked: false }; b.layers.push(L); b.activeLayer = L.id; touch(); paint(); draw(); } }, '+ New layer'),
-        h('button', { class: 'btn', id: 'lpMoveSel', title: 'Move the selected objects to the active layer', disabled: !S.sel.length, onclick: () => { const L = b.layers.find(l => l.id === b.activeLayer), list2 = S.sel.filter(o => !o.locked); if (!list2.length) { toast('Select the objects first'); return; } list2.forEach(o => { o.layer = L.id; }); commit(); paint(); draw(); toast('Moved ' + list2.length + ' object' + (list2.length === 1 ? '' : 's') + ' to "' + L.name + '"'); } }, 'Move selection')));
+        h('button', { class: 'btn', id: 'lpMoveSel', title: 'Move the selected objects to the active layer', disabled: !S.sel.length, onclick: () => { const L = b.layers.find(l => l.id === b.activeLayer), list2 = [], seen = new Set();
+          /* a stage takes what sits inside it to the new layer, or the stage and its boxes would end up on different layers */
+          for (const o of S.sel) { if (o.locked || seen.has(o)) continue; seen.add(o); list2.push(o); if (o.t === 'swimlane') for (const k of laneKids(o)) if (!k.locked && !seen.has(k)) { seen.add(k); list2.push(k); } }
+          if (!list2.length) { toast('Select the objects first'); return; } list2.forEach(o => { o.layer = L.id; }); commit(); paint(); draw(); toast('Moved ' + list2.length + ' object' + (list2.length === 1 ? '' : 's') + ' to "' + L.name + '"'); } }, 'Move selection')));
       root.append(panel);
     };
     paint();
