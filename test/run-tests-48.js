@@ -46,5 +46,26 @@ await pg.evaluate(()=>{const b=document.getElementById('frSteps');b.checked=fals
 const n2=await badgePixels();
 ok(n2===0,'unticking "Show step numbers" removes the badge ('+n2+' badge pixels left)');
 ok(await pg.evaluate(()=>WB.app.data.settings.steps===false),'the setting is remembered on the board data');
+// a stage that has a reveal step of its own takes its contents with it
+const ink = async (reveal) => pg.evaluate((r) => {
+  const S = WB.app; S.show = { i: 0, mode: 'pan', busy: false, reveal: r }; S.render();
+  const c = document.getElementById('board'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data;
+  let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 245 || d[i + 1] < 245 || d[i + 2] < 245) n++;
+  return n;
+}, reveal);
+await pg.evaluate(()=>{const S=WB.app,b=S.board;b.objs.length=0;
+  const L={id:'SL',t:'swimlane',kind:'h',x:200,y:200,w:520,h:240,band:30,text:'Stage',step:2,layer:b.activeLayer};
+  const A={id:'SA',t:'shape',kind:'rect',x:260,y:270,w:120,h:70,fill:'#cfe6fb',stroke:'#1f1f1f',text:'A',layer:b.activeLayer};
+  const B={id:'SB',t:'shape',kind:'rect',x:460,y:270,w:120,h:70,fill:'#b8e6a0',stroke:'#1f1f1f',text:'B',layer:b.activeLayer};
+  const C={id:'SC',t:'shape',kind:'rect',x:200,y:560,w:120,h:70,fill:'#ffe6a1',stroke:'#1f1f1f',text:'C',layer:b.activeLayer};
+  b.objs.push(L,A,B,C);
+  b.objs.push({id:'SX',t:'shape',kind:'arrow',x:0,y:0,w:0,h:0,a1:'SA',s1:0,a2:'SB',s2:3,layer:b.activeLayer});
+  b.objs.push({id:'SY',t:'shape',kind:'arrow',x:0,y:0,w:0,h:0,a1:'SB',s1:1,a2:'SC',s2:2,layer:b.activeLayer});
+  WB.relink(b.objs);S.sel=[];S.commit();S.renderChrome();S.render();});
+const before2 = await ink(0);
+const after2 = await ink(2);
+ok(before2 < 12000, 'a stage that has not been reached yet hides its boxes and its arrows too (' + before2 + ' ink pixels at step 1, only the box outside the stage)');
+ok(after2 > 1000, 'the stage and its boxes appear together at its step (' + after2 + ' ink pixels)');
+await pg.evaluate(()=>{WB.app.show=null;WB.app.render();});
 ok(errs.length===0,'no page errors '+errs.join(';'));
 console.log(pass+' passed, '+fail+' failed');await br.close();srv.close();process.exit(fail?1:0)})();

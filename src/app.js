@@ -1217,8 +1217,21 @@
     ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, dpr * v.x, dpr * v.y);
     /* only draw what the window can show: a big board no longer pays for every object off screen */
     const pad = 48 / v.z, wx0 = -v.x / v.z - pad, wy0 = -v.y / v.z - pad, wx1 = (W - v.x) / v.z + pad, wy1 = (H - v.y) / v.z + pad;
+    /* step-by-step reveal during a slideshow: an object past the current step is not drawn, a stage that has not been reached yet takes its
+       contents with it (so a numbered stage does not leave its boxes floating in a void), and a connector goes with whichever end is hidden */
+    const hidden = new Set();
+    if (S.show) {
+      const late = WB.layerOrder(S.board).filter(o => o.t === 'swimlane' && o.step > S.show.reveal);
+      for (const o of S.board.objs) {
+        if (o.step > S.show.reveal) { hidden.add(o.id); continue; }
+        if (!late.length || o.t === 'swimlane') continue;
+        const c = WB.bbox(o);
+        if (late.some(l => { const b = WB.bbox(l); return c.x + c.w / 2 >= b.x && c.x + c.w / 2 <= b.x + b.w && c.y + c.h / 2 >= b.y && c.y + c.h / 2 <= b.y + b.h; })) hidden.add(o.id);
+      }
+      for (const o of S.board.objs) if (o.t === 'shape' && WB.LINES.includes(o.kind) && ((o.a1 && hidden.has(o.a1)) || (o.a2 && hidden.has(o.a2)))) hidden.add(o.id);
+    }
     for (const o of WB.layerOrder(S.board)) {
-      if (S.show && o.step > S.show.reveal) continue; /* step-by-step reveal during a slideshow */
+      if (hidden.has(o.id)) continue;
       if (!(o === S.editing || o === S.live || o === WB.placeholderFor)) { const b = WB.bbox(o); if (b.x > wx1 || b.y > wy1 || b.x + b.w < wx0 || b.y + b.h < wy0) continue; }
       if (o === S.editing) { const c = Object.assign({}, o, { text: '' }); WB.drawObj(ctx, c, draw); } else WB.drawObj(ctx, o, draw);
       if (o.locked) { const b = WB.bbox(o); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.font = '14px sans-serif'; ctx.textBaseline = 'top'; ctx.fillText('🔒', b.x + b.w - 22, b.y + 4); }
