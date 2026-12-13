@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/tabasheer-lockup-dark.png">
+    <img src="assets/logo/tabasheer-lockup.png" alt="Tabasheer - تباشير" width="440">
+  </picture>
+</p>
+
 # Tabasheer (تباشير) - an offline teaching and diagram tool
 
 > Tabasheer is derived from [AbdulRahman-Whale/WhiteBoard_Clone](https://github.com/AbdulRahman-Whale/WhiteBoard_Clone).
