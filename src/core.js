@@ -625,6 +625,11 @@ WB.makePdf = async (board, title) => {
       pages.push({ img: { rgb: sl, w: pw, h: ph }, dx: M, dy: PH - M - th, dw: tw, dh: th });
     }
   }
+  return assemblePdf(pages, PW, PH, title);
+};
+/* One PDF from a list of page images: pages[] carries the already-placed image (rgb bytes plus its box on the page). Shared by the board PDF and the slide handout PDF. */
+async function assemblePdf(pages, PW, PH, title) {
+  const deflate = async (u8) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
   const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
   const put = (x) => { const u = typeof x === 'string' ? enc.encode(x) : x; parts.push(u); len += u.length; };
   const obj = (n, body, stream) => { offs[n] = len; put(n + ' 0 obj\n' + body); if (stream) { put('\nstream\n'); put(stream); put('\nendstream'); } put('\nendobj\n'); };
@@ -645,6 +650,20 @@ WB.makePdf = async (board, title) => {
   const xr = len; let x = 'xref\n0 ' + (infoNo + 1) + '\n0000000000 65535 f \n'; for (let i = 1; i <= infoNo; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
   put(x + 'trailer\n<< /Size ' + (infoNo + 1) + ' /Root 1 0 R /Info ' + infoNo + ' 0 R >>\nstartxref\n' + xr + '\n%%EOF\n');
   return new Blob(parts, { type: 'application/pdf' });
+}
+/* A handout: one A4 page per picture, in the order given, each fitted inside the page margins and centred. Landscape pages when the pictures are wider than they are tall, so a 16:9 slide fills the sheet. */
+WB.makePdfFromCanvases = async (canvases, title) => {
+  const cs = (canvases || []).filter(c => c && c.width > 0 && c.height > 0);
+  if (!cs.length) throw new Error('nothing to put on a page');
+  const land = cs[0].width >= cs[0].height, PW = land ? 841.89 : 595.28, PH = land ? 595.28 : 841.89, M = 24;
+  const uw = PW - 2 * M, uh = PH - 2 * M;
+  const pages = cs.map(c => {
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const rgb = new Uint8Array(c.width * c.height * 3); for (let i = 0, j = 0; i < d.length; i += 4) { rgb[j++] = d[i]; rgb[j++] = d[i + 1]; rgb[j++] = d[i + 2]; }
+    const k = Math.min(uw / c.width, uh / c.height), dw = c.width * k, dh = c.height * k;
+    return { img: { rgb, w: c.width, h: c.height }, dx: (PW - dw) / 2, dy: (PH - dh) / 2, dw, dh };
+  });
+  return assemblePdf(pages, PW, PH, title);
 };
 
 /* Partial erase: cut points within radius r of w out of a stroke (resampled to <= r/2 spacing), keeping the pieces as separate strokes with the same style. */

@@ -649,6 +649,7 @@
     it('Add template', 'Slideshow: fade', () => slideshow('fade'));
     it('Add template', 'Slideshow: cut', () => slideshow('cut'));
     it('Add template', 'Export slides as PNG files', () => exportSlides());
+    it('Add template', 'Export slides as one PDF', () => exportSlidesPdf());
     it('Add template', 'Reveal step for selection...', () => setSteps('set'));
     it('Add template', 'Auto-number selection left to right', () => setSteps('auto'));
     it('Add template', 'Clear reveal steps of selection', () => setSteps('clear'));
@@ -2103,6 +2104,18 @@
     toast('Exported ' + fr.length + ' slide image' + (fr.length > 1 ? 's' : '') + ' (1920 px wide)');
   }
   S.exportSlides = exportSlides;
+  /* One file for the class: a page per slide frame, so the deck can be printed or sent round after the session. The PNG route downloads a file per frame, which is awkward to hand out. */
+  async function exportSlidesPdf() {
+    const fr = S.board.frames || []; if (!fr.length) { toast('Add a slide frame first'); return; } closeMenu();
+    const base = (S.board.name || 'board').replace(/[^\w\u0600-\u06FF-]+/g, '_'), canv = [];
+    for (const f of fr) {
+      const objs = WB.visibleObjs(S.board).filter(o => { const b = WB.bbox(o); return b.x < f.x + f.w && b.x + b.w > f.x && b.y < f.y + f.h && b.y + b.h > f.y; });
+      canv.push(WB.renderObjs(S.board, objs, { pad: 0, scale: Math.min(3, 1600 / f.w), bounds: { x: f.x, y: f.y, x2: f.x + f.w, y2: f.y + f.h } }));
+    }
+    try { const blob = await WB.makePdfFromCanvases(canv, S.board.name + ' slides'); download(base + '_slides.pdf', blob); toast('Exported ' + canv.length + ' slide' + (canv.length > 1 ? 's' : '') + ' as one PDF'); }
+    catch (e) { toast('Could not build the slide PDF'); }
+  }
+  S.exportSlidesPdf = exportSlidesPdf;
   function setSteps(mode) {
     const sel = S.sel; if (!sel.length) { toast('Select the objects first'); return; } closeMenu();
     if (mode === 'clear') { sel.forEach(o => { delete o.step; }); draw(); toast('Reveal steps cleared'); return; }

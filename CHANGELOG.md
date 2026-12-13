@@ -2,10 +2,9 @@
 
 ## Unreleased
 
+- New: More > Export slides as one PDF. Each slide frame becomes one A4 page in show order, showing that frame's content, so a deck can be printed or sent round after a session. Before, the only way to hand the slides out was Export slides as PNG files, which writes one file per frame; a single page-per-slide PDF is what a class asks for.
+- Fix: the changelog had two Unreleased headings, so the fixes listed under the second one read as if they belonged to a released version. They are one section now.
 - Fix: drawing on a hidden or locked layer is refused with a message instead of quietly dropping the work where it cannot be seen or picked up again. A stroke drawn while the active layer was hidden was created on that hidden layer, so nothing appeared on the board and the pen looked broken; the same rule now covers stickers, stages, templates, symbols, devices, images, double-click text and paste.
-
-## Unreleased
-
 - Fix: Help > keyboard shortcuts names the lasso (Alt + Q), the laser pointer (Alt + L) and the ruler on and off key (Alt + R). All three worked but were written down nowhere.
 
 ## 1.3.4 (13 Dec 2026)
