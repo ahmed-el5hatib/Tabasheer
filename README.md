@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo/tabasheer-lockup-dark.png">
-    <img src="assets/logo/tabasheer-lockup.png" alt="Tabasheer - تباشير" width="440">
+    <img src="assets/logo/tabasheer-lockup.png" alt="Tabasheer - تباشير" width="520">
   </picture>
 </p>
 
