@@ -848,6 +848,7 @@
   S.protoPanel = protoPanel; S.protoPlay = protoPlay; S.protoStop = protoStop; S.protoRestart = protoRestart; S.protoState = protoState;
   /* ---------- stickers ---------- */
   function addSticker(ch, sz) {
+    if (blockNonEditableLayer()) return null;
     const c = center(), s = sz || 96;
     const o = { id: WB.uid(), t: 'sticker', char: ch, x: Math.round(c.x - s / 2), y: Math.round(c.y - s / 2), w: s, h: s, layer: S.board.activeLayer };
     S.board.objs.push(o); S.sel = [o]; commit(); renderChrome(); draw();
@@ -1020,6 +1021,7 @@
     if (o.t === 'text' || o.t === 'comment') editText(o);
   }
   function addObjs(list) {
+    if (blockNonEditableLayer()) return;
     const c = center(); let b = null;
     for (const o of list) { const q = WB.bbox(o); b = b ? { x: Math.min(b.x, q.x), y: Math.min(b.y, q.y), x2: Math.max(b.x2, q.x + q.w), y2: Math.max(b.y2, q.y + q.h) } : { x: q.x, y: q.y, x2: q.x + q.w, y2: q.y + q.h }; }
     const dx = c.x - (b.x + b.x2) / 2, dy = c.y - (b.y + b.y2) / 2;
@@ -1614,6 +1616,7 @@
     touch();
   }
   function addSwimlane(kind) {
+    if (blockNonEditableLayer()) return;
     const c = center(), vert = kind === 'v', n = S.board.objs.filter(o => o.t === 'swimlane').length + 1; let beside = false;
     const o = vert
       ? { id: WB.uid(), t: 'swimlane', kind: 'v', x: Math.round(c.x - 220), y: Math.round(c.y - 260), w: 200, h: 520, text: 'Lane ' + n, layer: S.board.activeLayer }
@@ -1803,6 +1806,7 @@
       const r = canvas.getBoundingClientRect(), p = toWorld(e.clientX - r.left, e.clientY - r.top);
       if (S.tool !== 'select') return;
       const o = hitTop(p.x, p.y); if (o) { S.sel = [o]; editText(o); return; }
+      if (blockNonEditableLayer()) return;
       const t = { id: WB.uid(), t: 'text', x: p.x, y: p.y, w: 260, size: 24, color: '#201f1e', text: '' }; t.layer = S.board.activeLayer; S.board.objs.push(t); S.sel = [t]; editText(t);
     });
     canvas.addEventListener('mousedown', (e) => e.preventDefault());
@@ -1835,10 +1839,20 @@
   const rLocal = (w) => { const r = S.ruler, c = Math.cos(-r.a), sn = Math.sin(-r.a), dx = w.x - r.x, dy = w.y - r.y; return { lx: dx * c - dy * sn, ly: dx * sn + dy * c }; };
   const rWorld = (lx, ly) => { const r = S.ruler, c = Math.cos(r.a), sn = Math.sin(r.a); return [r.x + lx * c - ly * sn, r.y + lx * sn + ly * c]; };
   const rSnap = (w, side) => { const { lx } = rLocal(w), r = S.ruler; return rWorld(Math.max(-r.len / 2, Math.min(r.len / 2, lx)), side * r.h / 2); };
+  /* drawing, placing or pasting onto a hidden or locked layer would put work where nobody can see it or pick it up again, so the tool says so
+     instead of doing it silently */
+  function blockNonEditableLayer() {
+    const b = S.board, L = b && (b.layers || []).find(l => l.id === b.activeLayer);
+    if (!L) return false;
+    if (L.visible === false) { toast('The layer you are working on is hidden. Show it in Layers, or pick another layer.'); return true; }
+    if (L.locked) { toast('The layer you are working on is locked. Unlock it in Layers, or pick another layer.'); return true; }
+    return false;
+  }
   function onDown(e) {
     if (S.editing) finishEdit(); closeMenu();
     const { sx, sy } = pos(e), w = toWorld(sx, sy); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     if (e.button === 1 || e.button === 2 || (S.space && e.button === 0)) { drag = { k: 'pan', sx, sy, vx: S.board.view.x, vy: S.board.view.y }; return; }
+    if (e.button === 0 && (S.pending || isInk()) && blockNonEditableLayer()) return;
     if (S.pending && S.pending.t === 'shape' && e.button === 0) { drag = { k: 'place', pd: S.pending, x0: w.x, y0: w.y, moved: false }; return; } /* web (2026-11-25): a drag with a closed shape armed draws it corner to corner */
     if (S.pending) { placeAt(w.x, w.y); return; }
     if (S.spaceDown) { drag = { k: 'pan', sx, sy, vx: S.board.view.x, vy: S.board.view.y, moved: false }; canvas.classList.add('grabbing'); return; }
@@ -2172,7 +2186,7 @@
     else if (ctrl && k === ']') { bringFront(); e.preventDefault(); }
     else if (ctrl && k === '[') { sendBack(); e.preventDefault(); }
     else if (ctrl && k === 'c') { S.clip = JSON.parse(JSON.stringify(S.sel)); }
-    else if (ctrl && k === 'v') { if (S.clip.length) { const cp = JSON.parse(JSON.stringify(S.clip)); cp.forEach(o => { o.id = WB.uid(); o.layer = S.board.activeLayer; WB.translate(o, 30, 30); }); relinkCopy(S.clip, cp); S.board.objs.push(...cp); S.sel = cp; S.clip = JSON.parse(JSON.stringify(cp)); commit(); renderChrome(); draw(); } }
+    else if (ctrl && k === 'v') { if (S.clip.length && blockNonEditableLayer()) { e.preventDefault(); return; } if (S.clip.length) { const cp = JSON.parse(JSON.stringify(S.clip)); cp.forEach(o => { o.id = WB.uid(); o.layer = S.board.activeLayer; WB.translate(o, 30, 30); }); relinkCopy(S.clip, cp); S.board.objs.push(...cp); S.sel = cp; S.clip = JSON.parse(JSON.stringify(cp)); commit(); renderChrome(); draw(); } }
     else if (ctrl && (k === '=' || k === '+')) { zoomBy(1.25); e.preventDefault(); }
     else if (ctrl && k === '-') { zoomBy(1 / 1.25); e.preventDefault(); }
     else if (ctrl && k === '0') { S.board.view.z = 1; draw(); e.preventDefault(); }

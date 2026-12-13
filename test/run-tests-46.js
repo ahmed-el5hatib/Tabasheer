@@ -73,6 +73,43 @@ await sleep(250);
 const selAfter=await pg.evaluate(()=>WB.app.sel.map(o=>o.id));
 ok(selAfter.indexOf('NL')<0,'hiding the bottom layer drops an object with no layer of its own from the selection ('+JSON.stringify(selAfter)+')');
 await pg.evaluate((base)=>{const b=WB.app.board;const row=document.querySelector('.lprow[data-layer="'+base+'"]');row.querySelectorAll('.lpb')[0].click();b.objs=b.objs.filter(o=>o.id!=='NL');WB.app.render();},baseSel.base);
+// drawing on a hidden layer is refused with a message instead of silently landing where nobody can see it
+const drawInk=async()=>{const r=await pg.evaluate(()=>{const b=document.getElementById('board').getBoundingClientRect();return {x:b.x,y:b.y}});
+  await pg.mouse.move(400+r.x,300+r.y);await pg.mouse.down();
+  for(let i=1;i<=8;i++){await pg.mouse.move(400+r.x+i*15,300+r.y+i*6);await sleep(16)}
+  await pg.mouse.up();await sleep(250)};
+const nBefore=await pg.evaluate(()=>WB.app.board.objs.length);
+await pg.evaluate(()=>{const S=WB.app,b=S.board;b.layers.forEach(l=>{l.visible=l.id!==b.activeLayer});S.tool='ink0';S.renderChrome();S.render();});
+await drawInk();
+const hiddenRes=await pg.evaluate(()=>({n:WB.app.board.objs.length,toast:((Array.from(document.querySelectorAll('.toast')).pop())||{}).textContent||''}));
+ok(hiddenRes.n===nBefore,'a stroke drawn on a hidden layer is not created ('+hiddenRes.n+' against '+nBefore+')');
+ok(/hidden/i.test(hiddenRes.toast),'and the tool says why ('+JSON.stringify(hiddenRes.toast.slice(0,60))+')');
+await pg.evaluate(()=>{const S=WB.app,b=S.board;b.layers.forEach(l=>{l.visible=true});S.renderChrome();S.render();});
+await drawInk();
+const shownRes=await pg.evaluate(()=>WB.app.board.objs.length);
+ok(shownRes===nBefore+1,'with the layer shown again the stroke lands ('+shownRes+' against '+(nBefore+1)+')');
+await pg.evaluate(()=>{const S=WB.app;S.tool='select';S.board.objs=S.board.objs.filter(o=>o.t!=='stroke');S.renderChrome();S.render();});
+// the same rule holds for what the panels create: a sticker, a stage or a template is not dropped on a hidden layer
+const panelRes=await pg.evaluate(()=>{const S=WB.app,b=S.board;
+  b.layers.forEach(l=>{l.visible=l.id!==b.activeLayer});
+  const n0=b.objs.length;
+  S.addSticker('smile'); const n1=b.objs.length;
+  S.addSwimlane('h'); const n2=b.objs.length;
+  S.addObjs([{t:'shape',kind:'rect',x:0,y:0,w:80,h:60,fill:'#cfe6fb',stroke:'#1f1f1f'}]); const n3=b.objs.length;
+  const t=((Array.from(document.querySelectorAll('.toast')).pop())||{}).textContent||'';
+  b.layers.forEach(l=>{l.visible=true});S.renderChrome();S.render();
+  return {n0,n1,n2,n3,toast:t};});
+ok(panelRes.n1===panelRes.n0&&panelRes.n2===panelRes.n0&&panelRes.n3===panelRes.n0,'a sticker, a stage and a template are refused on a hidden layer ('+JSON.stringify([panelRes.n0,panelRes.n1,panelRes.n2,panelRes.n3])+')');
+ok(/hidden/i.test(panelRes.toast),'and each one says why ('+JSON.stringify(panelRes.toast.slice(0,40))+')');
+// and a locked layer is refused the same way, with its own message
+const lockRes=await pg.evaluate(()=>{const S=WB.app,b=S.board;
+  b.layers.forEach(l=>{l.visible=true;l.locked=l.id===b.activeLayer});
+  const n0=b.objs.length; S.addSticker('smile'); const n1=b.objs.length;
+  const t=((Array.from(document.querySelectorAll('.toast')).pop())||{}).textContent||'';
+  b.layers.forEach(l=>{l.locked=false});S.renderChrome();S.render();
+  return {n0,n1,toast:t};});
+ok(lockRes.n1===lockRes.n0,'a sticker is refused on a locked layer ('+lockRes.n1+' against '+lockRes.n0+')');
+ok(/locked/i.test(lockRes.toast),'and says the layer is locked ('+JSON.stringify(lockRes.toast.slice(0,40))+')');
 // Move selection takes a stage's boxes with it, so a stage and its contents never end up on different layers
 const mv=await pg.evaluate(()=>{const S=WB.app,b=S.board;
   const base=b.layers[0].id, top=b.layers[b.layers.length-1].id;
