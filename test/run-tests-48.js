@@ -67,5 +67,21 @@ const after2 = await ink(2);
 ok(before2 < 12000, 'a stage that has not been reached yet hides its boxes and its arrows too (' + before2 + ' ink pixels at step 1, only the box outside the stage)');
 ok(after2 > 1000, 'the stage and its boxes appear together at its step (' + after2 + ' ink pixels)');
 await pg.evaluate(()=>{WB.app.show=null;WB.app.render();});
+// in a show the slide frame is the edge of the slide: a box outside the frame must not bleed into the picture
+const showInk = async (reveal) => pg.evaluate((r) => {
+  const S = WB.app; S.show = { i: 0, mode: 'pan', busy: false, reveal: r }; S.render();
+  const c = document.getElementById('board'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data;
+  let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 245 || d[i + 1] < 245 || d[i + 2] < 245) n++;
+  return n;
+}, reveal);
+await pg.evaluate(()=>{const S=WB.app,b=S.board;b.objs.length=0;b.frames=[{id:'F1',name:'Slide 1',x:140,y:170,w:260,h:190}];
+  b.objs.push({id:'FA',t:'shape',kind:'rect',x:170,y:200,w:200,h:120,fill:'#cfe6fb',stroke:'#1f1f1f',text:'inside',layer:b.activeLayer});
+  b.objs.push({id:'FB',t:'shape',kind:'rect',x:520,y:200,w:200,h:120,fill:'#ff9f9f',stroke:'#1f1f1f',text:'outside',layer:b.activeLayer});
+  S.sel=[];S.commit();S.renderChrome();S.render();});
+const withOutside = await showInk(0);
+await pg.evaluate(()=>{const b=WB.app.board;b.objs=b.objs.filter(o=>o.id!=='FB');WB.app.render();});
+const without = await showInk(0);
+ok(withOutside === without, 'a box outside the slide frame does not show in the slide (' + withOutside + ' ink pixels with it, ' + without + ' without it)');
+await pg.evaluate(()=>{WB.app.show=null;WB.app.board.frames=[];WB.app.render();});
 ok(errs.length===0,'no page errors '+errs.join(';'));
 console.log(pass+' passed, '+fail+' failed');await br.close();srv.close();process.exit(fail?1:0)})();

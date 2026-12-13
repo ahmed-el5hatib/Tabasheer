@@ -1233,12 +1233,16 @@
       }
       for (const o of S.board.objs) if (o.t === 'shape' && WB.LINES.includes(o.kind) && ((o.a1 && hidden.has(o.a1)) || (o.a2 && hidden.has(o.a2)))) hidden.add(o.id);
     }
+    /* in a show the slide frame is the edge of the slide: what sits outside it must not bleed into the picture */
+    const slideFrame = S.show && S.board.frames && S.board.frames[S.show.i];
+    if (slideFrame) { ctx.save(); ctx.beginPath(); ctx.rect(slideFrame.x, slideFrame.y, slideFrame.w, slideFrame.h); ctx.clip(); }
     for (const o of WB.layerOrder(S.board)) {
       if (hidden.has(o.id)) continue;
       if (!(o === S.editing || o === S.live || o === WB.placeholderFor)) { const b = WB.bbox(o); if (b.x > wx1 || b.y > wy1 || b.x + b.w < wx0 || b.y + b.h < wy0) continue; }
       if (o === S.editing) { const c = Object.assign({}, o, { text: '' }); WB.drawObj(ctx, c, draw); } else WB.drawObj(ctx, o, draw);
       if (o.locked) { const b = WB.bbox(o); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.font = '14px sans-serif'; ctx.textBaseline = 'top'; ctx.fillText('🔒', b.x + b.w - 22, b.y + 4); }
     }
+    if (slideFrame) ctx.restore();
     /* reveal steps as numbered badges, so the click order is visible on the board and not only in the slideshow */
     if (!S.show && S.data.settings.steps !== false && S.board.objs.some(o => o.step)) {
       const r = 11 / v.z;
