@@ -407,6 +407,10 @@ html.presenter canvas#board.draw { cursor: crosshair; }
 #presentHud .phb.on { background: #2b6cb0; }
 #presentHud .phsep { width: 1px; height: 22px; background: rgba(255,255,255,.25); margin: 0 4px; }
 #presentHud #presentCount { min-width: 54px; text-align: center; opacity: .85; font-variant-numeric: tabular-nums; }
+#presentHud #presentTimer { min-width: 62px; font-variant-numeric: tabular-nums; }
+#presentHud #presentTimer.on { background: rgba(255,255,255,.22); font-weight: 700; }
+#presentHud #presentTimer.warn { color: #ffb27a; }
+#presentHud #presentTimer.late { color: #ff8a95; }
 /* the ink and shape palettes belong to the toolbar, which is hidden while presenting; the presenter bar carries what a lecturer needs instead */
 html.presenter .flyout, html.presenter .inkbar { display: none !important; }
 #spotlight { position: fixed; inset: 0; z-index: 90; pointer-events: none; background: radial-gradient(circle 130px at var(--x, 50%) var(--y, 50%), transparent 0, transparent 100px, rgba(0,0,0,.72) 135px); }

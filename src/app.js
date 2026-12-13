@@ -2190,7 +2190,7 @@
   S.addFrame = addFrame; S.slideshow = slideshow;
   /* ---------- presenter mode ---------- */
   /* Ctrl+Shift+P (or Settings > Presenter mode): full screen, toolbars hidden. Keys while presenting: L laser, S spotlight on/off, Z then drag a box to zoom to it, 0 back to the whole board, Esc leaves. */
-  const presenter = { on: false, spot: null, zoomSel: null, hud: null, fi: -1 };
+  const presenter = { on: false, spot: null, zoomSel: null, hud: null, fi: -1, tiv: null };
   function presenterSpot(on) {
     if (presenter.spot) { presenter.spot.remove(); presenter.spot = null; document.removeEventListener('pointermove', presenter.spotMove, true); }
     if (!on) return;
@@ -2219,7 +2219,8 @@
   function presenterCount() {
     const el = presenter.hud && presenter.hud.querySelector('#presentCount'); if (!el) return;
     const fr = presenterFrames();
-    el.textContent = fr.length && presenter.fi >= 0 ? (presenter.fi + 1) + ' / ' + fr.length : (fr.length ? '– / ' + fr.length : '');
+    el.textContent = fr.length ? (presenter.fi >= 0 ? (presenter.fi + 1) + ' / ' + fr.length : '– / ' + fr.length) : '';
+    el.style.display = fr.length ? '' : 'none';
   }
   function presenterGo(i) {
     const fr = presenterFrames(); if (!fr.length) { toast('No slide frames on this board'); return; }
@@ -2231,11 +2232,20 @@
   function presenterHudToggle(force) {
     const on = force === undefined ? !presenter.hud : force;
     if (presenter.hud) { presenter.hud.remove(); presenter.hud = null; }
+    clearInterval(presenter.tiv); presenter.tiv = null;
     if (!on || !presenter.on) return;
     const bar = h('div', { id: 'presentHud', onpointerdown: (e) => e.stopPropagation() });
     const bt = (title, label, fn, on2) => h('button', { class: 'phb' + (on2 ? ' on' : ''), title, onclick: fn }, label);
+    /* the timer panel opens from the toolbar, which presenter mode hides, so the bar carries the timer too: click it to set one up, or to pause and resume the one that is running */
+    const tb = bt('Timer: click to set one up, or to pause and resume the running one', 'Timer', () => {
+      if (S.timer) { S.timerSet = Math.max(1, Math.ceil((S.timer.end - Date.now()) / 1000)); stopTimer(true); }
+      else if ($('#timerPanel')) closeTimerPanel();
+      else { S.timerSet = S.timerSet || 300; renderTimerPanel(); }
+      presentTimerText();
+    }, !!S.timer);
+    tb.id = 'presentTimer';
     const ink = (i) => () => { S.inkIdx = i; setTool('ink' + i); presenterHudToggle(true); };
-    bar.append(h('span', { id: 'presentCount' }, ''), h('span', { class: 'phsep' }),
+    bar.append(h('span', { id: 'presentCount' }, ''), h('span', { class: 'phsep' }), tb, h('span', { class: 'phsep' }),
       bt('Black pen (1)', 'Pen', ink(0), S.tool === 'ink0'),
       bt('Red pen (2)', 'Red', ink(1), S.tool === 'ink1'),
       bt('Highlighter (3)', 'Marker', ink(3), S.tool === 'ink3'),
@@ -2243,17 +2253,30 @@
       bt('Laser pointer (5)', 'Laser', () => { setTool('laser'); presenterHudToggle(true); }, S.tool === 'laser'),
       bt('Undo the last stroke (Ctrl+Z)', 'Undo', () => { undo(); presenterHudToggle(true); }),
       h('span', { class: 'phsep' }),
-      bt('Previous slide (Page Up)', '\u2039', () => presenterGo(presenter.fi < 0 ? 0 : presenter.fi - 1)),
-      bt('Next slide (Page Down)', '\u203a', () => presenterGo(presenter.fi < 0 ? 0 : presenter.fi + 1)),
+      ...(presenterFrames().length ? [bt('Previous slide (Page Up)', '\u2039', () => presenterGo(presenter.fi < 0 ? 0 : presenter.fi - 1)),
+        bt('Next slide (Page Down)', '\u203a', () => presenterGo(presenter.fi < 0 ? 0 : presenter.fi + 1)),
+        h('span', { class: 'phsep' })] : []),
       bt('Hide this bar (I)', '\u00d7', () => presenterHudToggle(false)));
-    document.body.append(bar); presenter.hud = bar; presenterCount();
+    document.body.append(bar); presenter.hud = bar; presenterCount(); presentTimerText();
+    clearInterval(presenter.tiv); presenter.tiv = setInterval(presentTimerText, 250);
+  }
+  /* the countdown in the presenter bar, coloured the way the timer panel colours its ring */
+  function presentTimerText() {
+    const el = presenter.hud && presenter.hud.querySelector('#presentTimer'); if (!el) return;
+    if (S.timer) {
+      const left = Math.max(0, Math.ceil((S.timer.end - Date.now()) / 1000)), total = S.timer.total || left;
+      el.textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+      el.classList.add('on');
+      el.classList.toggle('warn', left <= Math.ceil(total * .5) && left > Math.ceil(total * .25));
+      el.classList.toggle('late', left <= Math.ceil(total * .25));
+    } else { el.textContent = 'Timer'; el.classList.remove('on', 'warn', 'late'); }
   }
   S.presenterHud = presenterHudToggle; S.presenterGo = presenterGo;
 
   function presenterToggle(force) {
     const on = force === undefined ? !presenter.on : force; if (on === presenter.on) return; presenter.on = on;
     document.documentElement.classList.toggle('presenter', on);
-    if (on) { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { }); toast('Presenter mode: L laser, S spotlight, Z zoom to a box, 0 fit board, Page Up / Page Down for slides, I for the ink bar, Esc to leave'); setTool('select'); presenter.fi = -1; if (presenterFrames().length) presenterHudToggle(true); }
+    if (on) { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { }); toast('Presenter mode: L laser, S spotlight, Z zoom to a box, 0 fit board, Page Up / Page Down for slides, I for the ink bar, Esc to leave'); setTool('select'); presenter.fi = -1; presenterHudToggle(true); }
     else { presenterHudToggle(false); presenter.fi = -1; presenterSpot(false); if (presenter.zoomSel) { presenter.zoomSel.remove(); presenter.zoomSel = null; } if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); }
     renderChrome();
   }
