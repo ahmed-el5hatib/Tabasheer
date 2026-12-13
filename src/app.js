@@ -214,16 +214,29 @@
     const inner = h('div', { class: 'inner' });
     /* a plain heading and a board count, so the gallery reads as a page instead of a loose row of tiles */
     const nBoards = S.data.order.filter(id => S.data.boards[id]).length;
-    inner.append(h('div', { class: 'ghead' }, h('h1', null, 'Your whiteboards'), h('span', { class: 'gsub' }, nBoards + (nBoards === 1 ? ' board' : ' boards'))));
+    const gsub = h('span', { class: 'gsub' }, nBoards + (nBoards === 1 ? ' board' : ' boards'));
+    inner.append(h('div', { class: 'ghead' }, h('h1', null, 'Your whiteboards'), gsub));
+    /* a class starts from the board you taught last time: the gallery can be a long wall of cards, so it filters by name as you type */
+    const cards = [], gempty = h('div', { class: 'gempty' }, 'No board matches that name.');
+    const applyFilter = () => {
+      const q = (S.galQ || '').trim().toLowerCase(); let shown = 0;
+      for (const c of cards) { const hit = !q || c.name.toLowerCase().includes(q); c.el.style.display = hit ? '' : 'none'; if (hit) shown++; }
+      gempty.style.display = q && !shown ? '' : 'none';
+      gsub.textContent = q ? shown + ' of ' + nBoards + ' boards' : nBoards + (nBoards === 1 ? ' board' : ' boards');
+    };
+    const search = h('input', { class: 'gsearch', id: 'galSearch', type: 'search', value: S.galQ || '', placeholder: 'Search boards by name', 'aria-label': 'Search boards by name', oninput: () => { S.galQ = search.value; applyFilter(); } });
+    inner.append(h('div', { class: 'gsearchrow' }, search), gempty);
     inner.append(h('button', { class: 'tile-new', id: 'newBoard', onclick: () => { const b = WB.newBoard(nextName()); if (S.data.settings.defaultBg) Object.assign(b, S.data.settings.defaultBg); S.data.boards[b.id] = b; S.data.order.unshift(b.id); openBoard(b.id); } }, h('span', { class: 'plus', html: IC.plus }), h('span', { class: 'lbl' }, 'New Whiteboard')));
     for (const id of S.data.order) {
       const b = S.data.boards[id]; if (!b) continue;
       if (!b.thumb && b.objs.length) { try { b.thumb = WB.renderBoard(b, 420, 300, 20).toDataURL('image/jpeg', 0.6); } catch (e) { } }
-      inner.append(h('div', { class: 'card', 'data-id': id, tabindex: '0', role: 'button', 'aria-label': 'Open ' + b.name, onclick: () => openBoard(id), onkeydown: (ev) => { if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); openBoard(id); } } },
+      const card = h('div', { class: 'card', 'data-id': id, tabindex: '0', role: 'button', 'aria-label': 'Open ' + b.name, onclick: () => openBoard(id), onkeydown: (ev) => { if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); openBoard(id); } } },
         h('div', { class: 'thumb', style: b.thumb ? `background-image:url(${b.thumb})` : '' }),
         h('div', { class: 'meta' }, h('div', { class: 'name' }, b.name), h('div', { class: 'when' }, fmtWhen(b.edited)),
-          h('button', { class: 'more', title: 'More options', html: IC.dots, onclick: (ev) => { ev.stopPropagation(); cardMenu(ev.currentTarget, id); } }))));
+          h('button', { class: 'more', title: 'More options', html: IC.dots, onclick: (ev) => { ev.stopPropagation(); cardMenu(ev.currentTarget, id); } })));
+      inner.append(card); cards.push({ id, name: b.name, el: card });
     }
+    applyFilter();
     g.append(inner); root.append(g, h('button', { class: 'gear-btn', id: 'galGear', title: 'Settings', html: IC.gearBold, onclick: (ev) => { ev.stopPropagation(); popMenu(ev.currentTarget, gearItems(false), 'right'); } }));
   }
   function cardMenu(btn, id) {
@@ -232,7 +245,8 @@
     const items = [
       { text: 'Delete', icon: IC.trash, fn: () => confirmBox('Delete \u201c' + S.data.boards[id].name + '\u201d?', 'This cannot be undone.', () => { delete S.data.boards[id]; S.data.order = S.data.order.filter(x => x !== id); S.saveNow(); showGallery(); }) },
       { text: 'Rename', icon: pencil, fn: () => dialog('Rename whiteboard', S.data.boards[id].name, (v) => { S.data.boards[id].name = v || S.data.boards[id].name; S.saveNow(); showGallery(); }) }];
-    if (window.WB_EDITION === 'enhanced') items.push({ text: 'Duplicate', fn: () => { const c = JSON.parse(JSON.stringify(S.data.boards[id])); c.id = WB.uid(); c.name += ' (copy)'; c.edited = Date.now(); S.data.boards[c.id] = c; S.data.order.unshift(c.id); S.saveNow(); showGallery(); } });
+    /* Duplicate was gated behind the enhanced edition, which the desktop build does not set, so the card menu offered no way to start from an earlier board */
+    items.push({ text: 'Duplicate', icon: IC.dup, fn: () => { const c = JSON.parse(JSON.stringify(S.data.boards[id])); c.id = WB.uid(); c.name = c.name + ' (copy)'; c.edited = Date.now(); S.data.boards[c.id] = c; S.data.order.unshift(c.id); S.saveNow(); showGallery(); } });
     const m = popMenu(btn, items, 'right');
     /* web (2026-11-25): the menu opens upward over the preview, 6 px in from the card's left edge, its bottom about 4 px below the footer top */
     const card = btn.closest('.card'), meta = btn.closest('.meta');
