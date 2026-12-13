@@ -692,8 +692,8 @@
         const L = b.layers[i], n = count(L);
         const btn = (title, html, fn, cls) => h('button', { class: 'lpb' + (cls ? ' ' + cls : ''), title, 'aria-label': title, html, onclick: (e) => { e.stopPropagation(); fn(); } });
         const row = h('div', { class: 'lprow' + (L.id === b.activeLayer ? ' on' : '') + (L.visible === false ? ' hid' : ''), 'data-layer': L.id, title: 'Work on "' + L.name + '"', onclick: () => { b.activeLayer = L.id; touch(); paint(); } },
-          btn(L.visible === false ? 'Show this layer' : 'Hide this layer', L.visible === false ? LP_IC.eyeOff : LP_IC.eye, () => { L.visible = L.visible === false; if (L.visible === false) S.sel = S.sel.filter(o => o.layer !== L.id); touch(); paint(); draw(); selBar(); }),
-          btn(L.locked ? 'Unlock this layer' : 'Lock this layer', L.locked ? LP_IC.lock : LP_IC.unlock, () => { L.locked = !L.locked; if (L.locked) S.sel = S.sel.filter(o => o.layer !== L.id); touch(); paint(); draw(); selBar(); }, L.locked ? 'on' : ''),
+          btn(L.visible === false ? 'Show this layer' : 'Hide this layer', L.visible === false ? LP_IC.eyeOff : LP_IC.eye, () => { L.visible = L.visible === false; if (L.visible === false) S.sel = S.sel.filter(o => WB.layerOf(b, o).id !== L.id); touch(); paint(); draw(); selBar(); }),
+          btn(L.locked ? 'Unlock this layer' : 'Lock this layer', L.locked ? LP_IC.lock : LP_IC.unlock, () => { L.locked = !L.locked; if (L.locked) S.sel = S.sel.filter(o => WB.layerOf(b, o).id !== L.id); touch(); paint(); draw(); selBar(); }, L.locked ? 'on' : ''),
           h('span', { class: 'lpname', onclick: (e) => { e.stopPropagation(); dialog('Rename layer', L.name, (v) => { L.name = v || L.name; touch(); paint(); }); } }, L.name),
           h('span', { class: 'lpcount', title: n + ' object' + (n === 1 ? '' : 's') }, String(n)),
           btn('Move layer up', LP_IC.up, () => { if (i < b.layers.length - 1) { b.layers.splice(i, 1); b.layers.splice(i + 1, 0, L); touch(); paint(); draw(); } }),

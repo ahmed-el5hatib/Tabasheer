@@ -62,6 +62,17 @@ ok(gs2.length===2&&!gs2[0]&&!gs2[1],'Ctrl+Shift+G ungroups the selection');
 await clickWorld(200,420);await clickWorld(80,80);s=await st();
 ok(s.sel.length===1,'after ungrouping a click selects one object');
 
+// an object with no layer of its own belongs to the bottom layer, so hiding that layer drops it from the selection too
+const baseSel=await pg.evaluate(()=>{const S=WB.app,b=S.board;
+  const o={id:'NL',t:'shape',kind:'rect',x:1500,y:1500,w:100,h:60,fill:'#cfe6fb',stroke:'#1f1f1f',text:'no layer'};
+  b.objs.push(o);b.activeLayer=b.layers[0].id;S.sel=[o];S.renderChrome();S.render();
+  return {id:o.id,base:b.layers[0].id};});
+await pg.evaluate(()=>document.getElementById('lpMoveSel')?0:0);
+await pg.evaluate((base)=>{const b=WB.app.board;const row=document.querySelector('.lprow[data-layer="'+base+'"]');row.querySelectorAll('.lpb')[0].click();},baseSel.base);
+await sleep(250);
+const selAfter=await pg.evaluate(()=>WB.app.sel.map(o=>o.id));
+ok(selAfter.indexOf('NL')<0,'hiding the bottom layer drops an object with no layer of its own from the selection ('+JSON.stringify(selAfter)+')');
+await pg.evaluate((base)=>{const b=WB.app.board;const row=document.querySelector('.lprow[data-layer="'+base+'"]');row.querySelectorAll('.lpb')[0].click();b.objs=b.objs.filter(o=>o.id!=='NL');WB.app.render();},baseSel.base);
 // Move selection takes a stage's boxes with it, so a stage and its contents never end up on different layers
 const mv=await pg.evaluate(()=>{const S=WB.app,b=S.board;
   const base=b.layers[0].id, top=b.layers[b.layers.length-1].id;

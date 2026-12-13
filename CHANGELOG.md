@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: hiding or locking the bottom layer clears its objects from the selection. An object with no layer of its own belongs to the bottom layer, but the selection filter compared the raw layer field, so those objects stayed selected while their layer was hidden and a drag would have moved things nobody could see. Both the hide and the lock button now resolve the layer the way the board does.
 - Fix: a slide shows only what is inside its frame. The camera moved to the frame but the board kept drawing past it, so a box sitting just outside the frame bled into the edge of the slide; the picture is now clipped to the frame while presenting. The board itself is unchanged, and the exported slide images already worked this way.
 - Fix: Move selection in the layers panel takes a stage's boxes with it. Only the selected objects moved, so sending a stage to another layer left its boxes and arrows behind on the old one, and hiding either layer then broke the diagram; the objects sitting inside a stage now travel with it and the message counts them.
 - Fix: a stage that has a reveal step takes its boxes with it. Only the objects carrying a step were held back in a slideshow, so a numbered stage vanished while the boxes inside it stayed on the slide, floating with no stage under them; an object inside a stage that has not been reached yet is now held back with it, and a connector with a held-back end goes with it. A stage with no step of its own still shows from the first slide.
