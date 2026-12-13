@@ -30,4 +30,15 @@ for(const t of ['select','pan','lasso','laser','ink0']){await toErase();await pg
 // settings menu / pointer leaving the window
 await toErase();await pg.mouse.move(1415,20,{steps:4});await sleep(100);let z=await ring();ok(z.px===0&&!z.st,'pointer on the top bar: ring gone');
 await toErase();await pg.click('#bSettings');await sleep(150);z=await ring();ok(z.px===0&&!z.st,'opening a menu: ring gone');
+// the help list names every tool key it has: lasso, laser and the ruler were missing from it
+const helpRows=await pg.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Help');if(b)b.click();return null;});
+await sleep(300);
+const rows=await pg.evaluate(()=>{const m=document.querySelector('.modal-bg');return m?Array.from(m.querySelectorAll('tr')).map(tr=>[tr.children[0].textContent.trim(),tr.children[1].textContent.trim()]):[]});
+const rowOf=(t)=>rows.find(r=>r[0]===t);
+ok(!!rowOf('Lasso')&&/Alt \+ Q/.test(rowOf('Lasso')[1]),'the help list names the lasso key ('+JSON.stringify(rowOf('Lasso'))+')');
+ok(!!rowOf('Laser pointer')&&/Alt \+ L/.test(rowOf('Laser pointer')[1]),'the help list names the laser key ('+JSON.stringify(rowOf('Laser pointer'))+')');
+ok(!!rowOf('Ruler on / off')&&/Alt \+ R/.test(rowOf('Ruler on / off')[1]),'the help list names the ruler key ('+JSON.stringify(rowOf('Ruler on / off'))+')');
+await pg.evaluate(()=>{const m=document.querySelector('.modal-bg');if(m)m.remove()});
+for(const [key,want] of [['KeyQ','lasso'],['KeyL','laser']]){await pg.evaluate(()=>{WB.app.tool='select';WB.app.renderChrome()});await pg.keyboard.down('Alt');await pg.keyboard.press(key);await pg.keyboard.up('Alt');await sleep(150);
+  const t=await pg.evaluate(()=>WB.app.tool);ok(t===want,'Alt+'+key.slice(3)+' picks the '+want+' ('+t+')')}
 console.log(pass+' passed, '+fail+' failed');await br.close();srv.close();process.exit(fail?1:0)})();
