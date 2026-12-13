@@ -9,6 +9,8 @@ The name Tabasheer is final (set in one place, `src/brand.js`). The installer fi
 
 Current version: **1.3.4** (see CHANGELOG.md).
 
+![The Tabasheer window with a board open: two stages, a two-way connector pair, an elbow connector, a sticky note, a text label and ink](docs/shots/tabasheer-board.png)
+
 ## What the improvements branch adds
 
 | Area | What you get | Where |
