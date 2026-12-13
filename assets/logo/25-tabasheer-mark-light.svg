@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Tabasheer">
-  <!-- Tabasheer mark: a sunrise held in a board frame. One flat colour, no text. -->
-  <g fill="#4fd1b5">
-    <path fill-rule="evenodd" d="
-  M112.00 0.00 H400.00 A112.00 112.00 0 0 1 512.00 112.00 V400.00 A112.00 112.00 0 0 1 400.00 512.00 H112.00 A112.00 112.00 0 0 1 0.00 400.00 V112.00 A112.00 112.00 0 0 1 112.00 0.00 Z
-  M136.00 295.00 A120.00 120.00 0 0 1 376.00 295.00 Z
-  M84.00 295.00 H428.00 V337.00 H84.00 Z"/>
-  </g>
-</svg>
