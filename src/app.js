@@ -345,7 +345,7 @@
     root.append(bg);
   }
   function helpModal() {
-    const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%, Ctrl + 3 zoom to selection'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Ruler on / off', 'Alt + R (mouse wheel over it rotates it)'], ['Lasso', 'Alt + Q'], ['Laser pointer', 'Alt + L'], ['Edit text', 'Double-click or Enter'], ['Group / Ungroup', 'Ctrl + G / Ctrl + Shift + G'], ['Tidy the ink / turn ink into a shape', 'Alt + B / Alt + Shift + B'], ['Nudge the selection', 'Arrow keys']];
+    const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%, Ctrl + 3 zoom to selection'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Ruler on / off', 'Alt + R (mouse wheel over it rotates it)'], ['Lasso', 'Alt + Q'], ['Laser pointer', 'Alt + L'], ['Edit text', 'Double-click or Enter'], ['Group / Ungroup', 'Ctrl + G / Ctrl + Shift + G'], ['Tidy the ink / turn ink into a shape', 'Alt + B / Alt + Shift + B'], ['Nudge the selection', 'Arrow keys'], ['Presenter mode', 'Ctrl + Shift + P'], ['Slides while presenting', 'Page Up / Page Down, arrow keys, Enter'], ['Ink bar while presenting', 'I (or use the bar at the bottom)'], ['Spotlight, laser, zoom to a box while presenting', 'S / L / Z then drag a box (0 fits the board again)']];
     infoModal('Help: keyboard shortcuts', h('table', null, rows.map(r => h('tr', null, h('td', null, r[0]), h('td', null, r[1])))));
   }
   function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.4 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
@@ -1258,7 +1258,7 @@
         ctx.fillText(String(o.step), cx, cy); ctx.restore();
       }
     }
-    if (!S.show && S.board.frames && S.board.frames.length) { S.board.frames.forEach((f, i) => { ctx.save(); ctx.setLineDash([10 / v.z, 6 / v.z]); ctx.lineWidth = 2 / v.z; ctx.strokeStyle = '#2b6cb0'; ctx.strokeRect(f.x, f.y, f.w, f.h); ctx.setLineDash([]); ctx.fillStyle = '#2b6cb0'; ctx.font = (14 / v.z) + 'px sans-serif'; ctx.textBaseline = 'bottom'; ctx.fillText((i + 1) + '. ' + (f.name || ''), f.x, f.y - 4 / v.z); ctx.restore(); }); }
+    if (!S.show && !presenter.on && S.board.frames && S.board.frames.length) { S.board.frames.forEach((f, i) => { ctx.save(); ctx.setLineDash([10 / v.z, 6 / v.z]); ctx.lineWidth = 2 / v.z; ctx.strokeStyle = '#2b6cb0'; ctx.strokeRect(f.x, f.y, f.w, f.h); ctx.setLineDash([]); ctx.fillStyle = '#2b6cb0'; ctx.font = (14 / v.z) + 'px sans-serif'; ctx.textBaseline = 'bottom'; ctx.fillText((i + 1) + '. ' + (f.name || ''), f.x, f.y - 4 / v.z); ctx.restore(); }); }
     if (S.proto && S.proto.path && S.proto.path.length) drawPacket(ctx);
     if (S.live) WB.drawObj(ctx, S.live, draw);
     if (S.lassoPath && S.lassoPath.length > 1) { ctx.save(); ctx.setLineDash([6 / v.z, 5 / v.z]); ctx.strokeStyle = '#0f6cbd'; ctx.lineWidth = 1.5 / v.z; ctx.beginPath(); S.lassoPath.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.restore(); }
@@ -2126,7 +2126,7 @@
   S.addFrame = addFrame; S.slideshow = slideshow;
   /* ---------- presenter mode ---------- */
   /* Ctrl+Shift+P (or Settings > Presenter mode): full screen, toolbars hidden. Keys while presenting: L laser, S spotlight on/off, Z then drag a box to zoom to it, 0 back to the whole board, Esc leaves. */
-  const presenter = { on: false, spot: null, zoomSel: null };
+  const presenter = { on: false, spot: null, zoomSel: null, hud: null, fi: -1 };
   function presenterSpot(on) {
     if (presenter.spot) { presenter.spot.remove(); presenter.spot = null; document.removeEventListener('pointermove', presenter.spotMove, true); }
     if (!on) return;
@@ -2150,11 +2150,47 @@
     });
     ov.addEventListener('keydown', done); window.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { done(); window.removeEventListener('keydown', esc, true); } }, true);
   }
+  /* Presenter controls: the keys a projector remote sends, a slide counter, and a small ink bar so a lecturer can write on the slide without leaving full screen. Everything here is inert when the board has no slide frames. */
+  function presenterFrames() { return (S.board && S.board.frames) || []; }
+  function presenterCount() {
+    const el = presenter.hud && presenter.hud.querySelector('#presentCount'); if (!el) return;
+    const fr = presenterFrames();
+    el.textContent = fr.length && presenter.fi >= 0 ? (presenter.fi + 1) + ' / ' + fr.length : (fr.length ? '– / ' + fr.length : '');
+  }
+  function presenterGo(i) {
+    const fr = presenterFrames(); if (!fr.length) { toast('No slide frames on this board'); return; }
+    const k = Math.max(0, Math.min(fr.length - 1, i)); presenter.fi = k;
+    Object.assign(S.board.view, WB_SLIDES.cameraFor(fr[k], W, H, 0.02));
+    S.board.view.z = Math.min(5, S.board.view.z);
+    touch(); draw(); presenterCount();
+  }
+  function presenterHudToggle(force) {
+    const on = force === undefined ? !presenter.hud : force;
+    if (presenter.hud) { presenter.hud.remove(); presenter.hud = null; }
+    if (!on || !presenter.on) return;
+    const bar = h('div', { id: 'presentHud', onpointerdown: (e) => e.stopPropagation() });
+    const bt = (title, label, fn, on2) => h('button', { class: 'phb' + (on2 ? ' on' : ''), title, onclick: fn }, label);
+    const ink = (i) => () => { S.inkIdx = i; setTool('ink' + i); presenterHudToggle(true); };
+    bar.append(h('span', { id: 'presentCount' }, ''), h('span', { class: 'phsep' }),
+      bt('Black pen (1)', 'Pen', ink(0), S.tool === 'ink0'),
+      bt('Red pen (2)', 'Red', ink(1), S.tool === 'ink1'),
+      bt('Highlighter (3)', 'Marker', ink(3), S.tool === 'ink3'),
+      bt('Eraser (4)', 'Eraser', () => { S.tool = 'erase'; renderChrome(); draw(); presenterHudToggle(true); }, S.tool === 'erase'),
+      bt('Laser pointer (5)', 'Laser', () => { setTool('laser'); presenterHudToggle(true); }, S.tool === 'laser'),
+      bt('Undo the last stroke (Ctrl+Z)', 'Undo', () => { undo(); presenterHudToggle(true); }),
+      h('span', { class: 'phsep' }),
+      bt('Previous slide (Page Up)', '\u2039', () => presenterGo(presenter.fi < 0 ? 0 : presenter.fi - 1)),
+      bt('Next slide (Page Down)', '\u203a', () => presenterGo(presenter.fi < 0 ? 0 : presenter.fi + 1)),
+      bt('Hide this bar (I)', '\u00d7', () => presenterHudToggle(false)));
+    document.body.append(bar); presenter.hud = bar; presenterCount();
+  }
+  S.presenterHud = presenterHudToggle; S.presenterGo = presenterGo;
+
   function presenterToggle(force) {
     const on = force === undefined ? !presenter.on : force; if (on === presenter.on) return; presenter.on = on;
     document.documentElement.classList.toggle('presenter', on);
-    if (on) { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { }); toast('Presenter mode: L laser, S spotlight, Z zoom to a box, 0 fit board, Esc to leave'); setTool('select'); }
-    else { presenterSpot(false); if (presenter.zoomSel) { presenter.zoomSel.remove(); presenter.zoomSel = null; } if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); }
+    if (on) { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { }); toast('Presenter mode: L laser, S spotlight, Z zoom to a box, 0 fit board, Page Up / Page Down for slides, I for the ink bar, Esc to leave'); setTool('select'); presenter.fi = -1; if (presenterFrames().length) presenterHudToggle(true); }
+    else { presenterHudToggle(false); presenter.fi = -1; presenterSpot(false); if (presenter.zoomSel) { presenter.zoomSel.remove(); presenter.zoomSel = null; } if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); }
     renderChrome();
   }
   S.presenter = presenterToggle;
@@ -2168,6 +2204,11 @@
     else if (k === 'l') { setTool('laser'); renderChrome(); e.preventDefault(); }
     else if (k === 'z') { presenterZoomBox(); e.preventDefault(); }
     else if (k === '0') { fitView(); e.preventDefault(); }
+    else if (k === 'i') { presenterHudToggle(); e.preventDefault(); e.stopPropagation(); }
+    else if (k === 'arrowright' || k === 'arrowdown' || k === 'pagedown' || k === 'enter' || k === 'n') { presenterGo(presenter.fi < 0 ? 0 : presenter.fi + 1); e.preventDefault(); e.stopPropagation(); }
+    else if (k === 'arrowleft' || k === 'arrowup' || k === 'pageup' || k === 'backspace' || k === 'p') { presenterGo(presenter.fi < 0 ? 0 : presenter.fi - 1); e.preventDefault(); e.stopPropagation(); }
+    else if (k === 'home') { presenterGo(0); e.preventDefault(); e.stopPropagation(); }
+    else if (k === 'end') { presenterGo(1e9); e.preventDefault(); e.stopPropagation(); }
   }, true);
   document.addEventListener('keydown', (e) => {
     if (!S.board || e.target.matches('input,textarea')) return;

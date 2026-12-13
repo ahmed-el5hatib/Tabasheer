@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New: presenter mode carries a slide counter and an ink bar, and steps through the slide frames from the keys a projector remote sends (Page Up / Page Down, arrow keys, Enter, Home and End). Before, presenter mode hid every toolbar and did nothing on those keys, so a lecturer presenting from a board with frames had to leave full screen to advance or to pick up a pen, and annotating meant recalling the Alt pen shortcuts. The bar carries black pen, red pen, highlighter, eraser, laser and undo, and I hides or shows it. The frame outlines and the pen palette are hidden while presenting, so the screen shows the slide and nothing else.
+- Fix: the frame outlines and their "1. Slide 1" labels were drawn on top of the slide in presenter mode. They belong on the editing board; presenting from a frame now shows the frame's content alone.
 - New: More > Export slides as one PDF. Each slide frame becomes one A4 page in show order, showing that frame's content, so a deck can be printed or sent round after a session. Before, the only way to hand the slides out was Export slides as PNG files, which writes one file per frame; a single page-per-slide PDF is what a class asks for.
 - Fix: the changelog had two Unreleased headings, so the fixes listed under the second one read as if they belonged to a released version. They are one section now.
 - Fix: drawing on a hidden or locked layer is refused with a message instead of quietly dropping the work where it cannot be seen or picked up again. A stroke drawn while the active layer was hidden was created on that hidden layer, so nothing appeared on the board and the pen looked broken; the same rule now covers stickers, stages, templates, symbols, devices, images, double-click text and paste.
