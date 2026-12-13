@@ -79,7 +79,8 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   ok(await ev(() => [...document.querySelectorAll('.card .thumb')].some(t => t.style.backgroundImage.includes('data:image/jpeg'))), 'gallery card shows real thumbnail for non-empty board');
   await pg.screenshot({ path: path.join(SHOTS, 'g1-gallery.png') });
   await ev(() => document.querySelector('.card[data-id] .more').click()); await pg.waitForSelector('#menu');
-  ok(JSON.stringify(await ev(() => [...document.querySelectorAll('#menu button')].map(b => b.textContent.trim()))) === JSON.stringify(['Delete', 'Rename']), 'faithful edition: gallery card menu is Delete, Rename (web order, no Duplicate)');
+  /* the desktop build leaves WB_EDITION at its faithful default, so gating Duplicate behind the enhanced flag left the card menu with no way to copy a board at all */
+  ok(JSON.stringify(await ev(() => [...document.querySelectorAll('#menu button')].map(b => b.textContent.trim()))) === JSON.stringify(['Delete', 'Rename', 'Duplicate']), 'gallery card menu is Delete, Rename, Duplicate');
   await ev(() => document.body.click()); await sleep(100); await ev(() => { window.WB_EDITION = 'enhanced'; });
   await ev(() => document.querySelector('.card[data-id] .more').click()); await pg.waitForSelector('#menu');
   ok(JSON.stringify(await ev(() => [...document.querySelectorAll('#menu button')].map(b => b.textContent.trim()))) === JSON.stringify(['Delete', 'Rename', 'Duplicate']), 'enhanced edition: gallery card menu adds Duplicate');

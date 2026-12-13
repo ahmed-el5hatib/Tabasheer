@@ -240,7 +240,7 @@
     g.append(inner); root.append(g, h('button', { class: 'gear-btn', id: 'galGear', title: 'Settings', html: IC.gearBold, onclick: (ev) => { ev.stopPropagation(); popMenu(ev.currentTarget, gearItems(false), 'right'); } }));
   }
   function cardMenu(btn, id) {
-    /* web (2026-11-25): the card menu lists Delete then Rename, with icons, and no Duplicate. Duplicate is an Enhanced-edition addition. */
+    /* web (2026-11-25): the card menu lists Delete then Rename, with icons, and no Duplicate. Duplicate was an Enhanced-edition addition, but the desktop build never sets that flag, so the menu had no way to copy a board; it is here for both editions now. */
     const pencil = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#242424" stroke-width="1.100" stroke-linejoin="round"><path d="M12.500 4.500l3 3-8.500 8.500H4v-3z"/></svg>';
     const items = [
       { text: 'Delete', icon: IC.trash, fn: () => confirmBox('Delete \u201c' + S.data.boards[id].name + '\u201d?', 'This cannot be undone.', () => { delete S.data.boards[id]; S.data.order = S.data.order.filter(x => x !== id); S.saveNow(); showGallery(); }) },
