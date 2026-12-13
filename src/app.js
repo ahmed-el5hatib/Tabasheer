@@ -208,6 +208,7 @@
   function rulerDeg(a) { const dd = ((a * 180 / Math.PI) % 180 + 180) % 180; return Math.round(dd > 90 ? 180 - dd : dd); }
   S.rulerDeg = rulerDeg;
   function showGallery() {
+    findClose();
     if (S.board) { S.saveNow(); } S.board = null; S.sel = []; S.tool = 'select'; S.panel = null; S.flyout = null; S.pending = null; stage = null; canvas = null; ctx = null;
     root.replaceChildren(shell());
     const g = h('div', { class: 'gallery' });
@@ -359,7 +360,7 @@
     root.append(bg);
   }
   function helpModal() {
-    const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%, Ctrl + 3 zoom to selection'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Ruler on / off', 'Alt + R (mouse wheel over it rotates it)'], ['Lasso', 'Alt + Q'], ['Laser pointer', 'Alt + L'], ['Edit text', 'Double-click or Enter'], ['Group / Ungroup', 'Ctrl + G / Ctrl + Shift + G'], ['Tidy the ink / turn ink into a shape', 'Alt + B / Alt + Shift + B'], ['Nudge the selection', 'Arrow keys'], ['Presenter mode', 'Ctrl + Shift + P'], ['Slides while presenting', 'Page Up / Page Down, arrow keys, Enter'], ['Ink bar while presenting', 'I (or use the bar at the bottom)'], ['Spotlight, laser, zoom to a box while presenting', 'S / L / Z then drag a box (0 fits the board again)']];
+    const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%, Ctrl + 3 zoom to selection'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Ruler on / off', 'Alt + R (mouse wheel over it rotates it)'], ['Lasso', 'Alt + Q'], ['Laser pointer', 'Alt + L'], ['Edit text', 'Double-click or Enter'], ['Group / Ungroup', 'Ctrl + G / Ctrl + Shift + G'], ['Tidy the ink / turn ink into a shape', 'Alt + B / Alt + Shift + B'], ['Nudge the selection', 'Arrow keys'], ['Find on the board', 'Ctrl + F (Enter for the next match, Esc to close)'], ['Presenter mode', 'Ctrl + Shift + P'], ['Slides while presenting', 'Page Up / Page Down, arrow keys, Enter'], ['Ink bar while presenting', 'I (or use the bar at the bottom)'], ['Spotlight, laser, zoom to a box while presenting', 'S / L / Z then drag a box (0 fits the board again)']];
     infoModal('Help: keyboard shortcuts', h('table', null, rows.map(r => h('tr', null, h('td', null, r[0]), h('td', null, r[1])))));
   }
   function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.4 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
@@ -1199,6 +1200,55 @@
     catch (e) { toast('Could not open file: ' + e.message); }
   }
   S.openBoardFile = openBoardFile;
+
+  /* ---------- find on the board ---------- */
+  /* A lecturer mid-answer needs to get back to where they wrote a term, not scroll the board looking for it. Ctrl+F filters the objects by their text, and Enter walks the matches, selecting each one and bringing it into view. */
+  S.find = { q: '', hits: [], i: -1 };
+  function findableText(o) {
+    if (!o) return '';
+    if (o.t === 'text' || o.t === 'note' || o.t === 'swimlane' || o.t === 'comment') return o.text || '';
+    if (o.t === 'shape') return o.text || '';
+    return o.alt || '';
+  }
+  function findCount() {
+    const el = $('#findCount'); if (!el) return;
+    const q = (S.find.q || '').trim();
+    el.textContent = q ? (S.find.hits.length ? (S.find.i + 1) + ' / ' + S.find.hits.length : 'none') : '';
+  }
+  function findRun(q) {
+    S.find.q = q || ''; S.find.hits = []; S.find.i = -1;
+    const needle = S.find.q.trim().toLowerCase();
+    if (needle && S.board) {
+      const hits = WB.visibleObjs(S.board).filter(o => findableText(o).toLowerCase().includes(needle));
+      hits.sort((a, b) => { const A = WB.bbox(a), B = WB.bbox(b); return (A.y - B.y) || (A.x - B.x); });
+      S.find.hits = hits;
+    }
+    findCount();
+  }
+  function findGo(dir) {
+    const n = S.find.hits.length; if (!n) { findCount(); return; }
+    S.find.i = ((S.find.i + dir) % n + n) % n;
+    const o = S.find.hits[S.find.i], b = WB.bbox(o), v = S.board.view;
+    const need = Math.min((W - 120) / Math.max(1, b.w), (H - 120) / Math.max(1, b.h));
+    if (need < v.z) v.z = Math.max(0.1, need);
+    v.x = W / 2 - (b.x + b.w / 2) * v.z; v.y = H / 2 - (b.y + b.h / 2) * v.z;
+    S.sel = [o]; touch(); renderChrome(); draw(); findCount();
+  }
+  function findClose() { const b = $('#findBar'); if (b) b.remove(); S.find = { q: '', hits: [], i: -1 }; }
+  S.findClose = findClose;
+  function findBar() {
+    if ($('#findBar')) { findClose(); return; }
+    if (!S.board) return;
+    const inp = h('input', { class: 'finput', id: 'findInput', type: 'search', placeholder: 'Find on this board', 'aria-label': 'Find text on this board',
+      oninput: () => { findRun(inp.value); if (S.find.hits.length) findGo(1); },
+      onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); if ((inp.value || '') !== S.find.q) findRun(inp.value); findGo(e.shiftKey ? -1 : 1); } else if (e.key === 'Escape') { e.preventDefault(); findClose(); } } });
+    const bar = h('div', { id: 'findBar' }, inp, h('span', { id: 'findCount' }, ''),
+      h('button', { class: 'fbtn', title: 'Previous match (Shift+Enter)', onclick: () => findGo(-1) }, '\u2039'),
+      h('button', { class: 'fbtn', title: 'Next match (Enter)', onclick: () => findGo(1) }, '\u203a'),
+      h('button', { class: 'fbtn', title: 'Close (Esc)', onclick: () => findClose() }, '\u00d7'));
+    document.body.append(bar); findRun(''); inp.focus();
+  }
+  S.findBar = findBar;
 
   /* ---------- view ---------- */
   function resize() { if (!stage) return; const r = stage.getBoundingClientRect(); dpr = window.devicePixelRatio || 1; W = Math.max(1, Math.floor(r.width)); H = Math.max(1, Math.floor(r.height)); canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); draw(); }
@@ -2248,6 +2298,7 @@
     else if (ctrl && e.shiftKey && (e.code === 'BracketRight' || e.code === 'BracketLeft')) { e.code === 'BracketRight' ? bringFront() : sendBack(); e.preventDefault(); }
     else if (ctrl && k === 'y') { redo(); e.preventDefault(); }
     else if (ctrl && k === 'd') { duplicate(); e.preventDefault(); }
+    else if (ctrl && k === 'f') { findBar(); e.preventDefault(); }
     else if (ctrl && k === 'a') { S.sel = WB.layerOrder(S.board).filter(o => !WB.layerLocked(S.board, o)); renderChrome(); draw(); e.preventDefault(); }
     else if (ctrl && !e.shiftKey && k === 'g') { groupSel(); e.preventDefault(); }
     else if (ctrl && e.shiftKey && k === 'g') { ungroupSel(); e.preventDefault(); }

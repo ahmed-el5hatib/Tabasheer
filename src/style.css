@@ -390,6 +390,13 @@ textarea.inline::placeholder { color: rgba(0,0,0,.4); opacity: 1; }
 .stage:has(.inkbar) .toolgroup .floatbar.redopill { display: none !important; }
 
 
+/* find on the board (Ctrl+F): a small bar over the canvas, so the board itself does not move */
+#findBar { position: fixed; right: 18px; top: 74px; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: var(--surface, #fff); color: var(--text, #242424); border: 1px solid var(--line, #d9d9d9); box-shadow: 0 8px 24px rgba(0,0,0,.18); z-index: 40; font: 13px/1 system-ui, sans-serif; }
+#findBar .finput { width: 210px; height: 30px; border: 0; background: transparent; color: inherit; font: inherit; outline: 0; }
+#findBar #findCount { min-width: 46px; text-align: right; opacity: .7; font-variant-numeric: tabular-nums; }
+#findBar .fbtn { width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+#findBar .fbtn:hover { background: rgba(0,0,0,.08); }
+
 /* presenter mode (see app.js) */
 html.presenter .topbar, html.presenter .toolgroup, html.presenter .zoompill, html.presenter .selbar { display: none !important; }
 html.presenter canvas#board.draw { cursor: crosshair; }
