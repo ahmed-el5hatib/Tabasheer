@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.4 (13 Dec 2026)
 
 - Fix: hiding or locking the bottom layer clears its objects from the selection. An object with no layer of its own belongs to the bottom layer, but the selection filter compared the raw layer field, so those objects stayed selected while their layer was hidden and a drag would have moved things nobody could see. Both the hide and the lock button now resolve the layer the way the board does.
 - Fix: a slide shows only what is inside its frame. The camera moved to the frame but the board kept drawing past it, so a box sitting just outside the frame bled into the edge of the slide; the picture is now clipped to the frame while presenting. The board itself is unchanged, and the exported slide images already worked this way.
