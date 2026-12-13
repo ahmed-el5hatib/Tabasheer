@@ -2,7 +2,7 @@
 Unicode true
 !define APP "Whiteboard"
 !ifndef VER
-  !define VER "1.3.3"
+  !define VER "1.3.4"
 !endif
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\LocalWhiteboardOffline"
 !ifndef SRC
