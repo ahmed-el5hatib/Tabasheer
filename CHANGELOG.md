@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.3.5 (14 Dec 2026)
+
+The class-facing batch: a new mark and wordmark, a deck you can hand out as one PDF, presenter mode that runs the slides and the clock from the projector, a search box in the gallery with Duplicate, find on the board, and a packet that no longer jumps between connectors.
 
 - Fix: Help > keyboard shortcuts lists the keys that were never written down: Alt + 1, Alt + 2 and Alt + 3 for the black, red and galaxy pen, Alt + S for the select tool, and Alt + + / Alt + - for zoom, which all worked but appeared nowhere. The ink tools and every shortcut in that list were run one by one in the app: pen, highlighter, straight line with Shift, laser (leaves no object), the eraser cutting the stroke it touches, Alt + B tidy and Alt + Shift + B turning a rough square into a rectangle, plus undo, redo, duplicate, delete, select all, group and ungroup, the three zoom keys, find, F5 and presenter mode. All behaved as the list says.
 - Fix: the protocol simulator no longer jumps between connectors. Connectors that share both objects are drawn side by side, and a connector into a stage ends at the point on the stage edge where it was dropped, so the end of one connector and the start of the next in a run can be a whole box apart. The packet used to teleport across that gap in a single frame; it now crosses it at the same speed, with the gap drawn as a dotted line, so a run through a pair of links or into a stage reads as one continuous journey.
