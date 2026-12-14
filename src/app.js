@@ -770,7 +770,7 @@
   S.framesPanel = framesPanel;
   /* ---------- protocol simulator: a labelled packet travels along the selected connectors ---------- */
   function protoState() {
-    if (!S.proto) S.proto = { path: [], i: 0, u: 0, playing: false, label: 'DATA', speed: 140, loop: false, trail: [], raf: 0, last: 0, done: false };
+    if (!S.proto) S.proto = { path: [], i: 0, u: 0, playing: false, label: 'DATA', speed: 140, loop: false, trail: [], raf: 0, last: 0, done: false, bridge: null };
     return S.proto;
   }
   const protoObjs = () => protoState().path.map(id => (S.board.objs || []).find(o => o.id === id)).filter(Boolean);
@@ -785,19 +785,22 @@
     const b = $('#protoPlay'); if (b) { const t = protoState().playing ? 'Pause' : 'Play'; if (b.textContent !== t) b.textContent = t; }
   }
   function protoStop() { const p = protoState(); p.playing = false; if (p.raf) cancelAnimationFrame(p.raf); p.raf = 0; protoRefresh(); }
+  /* the run's own length, so a caller can tell whether the path has gaps between its connectors */
+  function protoJumps() { const objs = protoObjs(), out = []; for (let i = 0; i + 1 < objs.length; i++) { const a = WB.connAt(objs[i], 1), b = WB.connAt(objs[i + 1], 0); out.push(+Math.hypot(b[0] - a[0], b[1] - a[1]).toFixed(1)); } return out; }
+  S.protoJumps = protoJumps;
   function protoTakeSelection() {
     const p = protoState();
     const lines = S.sel.filter(o => o.t === 'shape' && WB.LINES.includes(o.kind));
     if (lines.length) { p.path = lines.map(o => o.id); p.i = 0; p.u = 0; p.trail = []; p.done = false; }
     return lines.length;
   }
-  function protoRestart() { const p = protoState(); p.i = 0; p.u = 0; p.trail = []; p.done = false; protoRefresh(); draw(); }
+  function protoRestart() { const p = protoState(); p.i = 0; p.u = 0; p.trail = []; p.done = false; p.bridge = null; protoRefresh(); draw(); }
   function protoPlay() {
     const p = protoState();
     if (p.playing) { protoStop(); draw(); return; }
     protoTakeSelection();
     if (!p.path.length) { toast('Select one or more connectors on the board first, in the order the packet should travel'); return; }
-    if (p.done) { p.i = 0; p.u = 0; p.trail = []; }
+    if (p.done) { p.i = 0; p.u = 0; p.trail = []; p.bridge = null; }
     S.sel = []; S.selLasso = null; renderChrome(); /* a clean board while the packet runs */
     p.done = false; p.playing = true; p.last = 0; protoRefresh(); draw();
     p.raf = requestAnimationFrame(protoTick);
@@ -807,15 +810,29 @@
     const objs = protoObjs(), o = objs[p.i];
     if (!o) { protoStop(); draw(); return; }
     const dt = Math.min(0.12, (ts - (p.last || ts)) / 1000); p.last = ts;
+    /* between two connectors the packet used to jump: a pair of connectors is drawn side by side, so the end of one and the start of the next
+       sit up to a box apart. It now crosses that gap at the same speed, and the gap is drawn as a dotted line so the viewer sees the hop. */
+    if (p.bridge) {
+      const br = p.bridge;
+      br.t += (p.speed * dt) / Math.max(1, br.d);
+      const k = Math.min(1, br.t);
+      const mid = [br.a[0] + (br.b[0] - br.a[0]) * k, br.a[1] + (br.b[1] - br.a[1]) * k];
+      p.trail.push(mid); if (p.trail.length > 26) p.trail.shift();
+      if (br.t >= 1) { p.bridge = null; p.u = 0; p.trail = []; }
+      draw(); protoRefresh(); p.raf = requestAnimationFrame(protoTick); return;
+    }
     p.u += (p.speed * dt) / Math.max(1, protoLen(o));
     const at = WB.connAt(o, Math.min(1, p.u));
     p.trail.push(at); if (p.trail.length > 26) p.trail.shift();
     if (p.u >= 1) {
+      const here = WB.connAt(o, 1);
       p.i++; p.u = 0; p.trail = [];
       if (p.i >= objs.length) {
         if (p.loop) p.i = 0;
         else { p.playing = false; p.done = true; p.raf = 0; protoRefresh(); draw(); return; }
       }
+      const nextStart = WB.connAt(objs[p.i], 0), d = Math.hypot(nextStart[0] - here[0], nextStart[1] - here[1]);
+      if (d > 1.5) p.bridge = { a: here, b: nextStart, d, t: 0 };
     }
     draw(); protoRefresh(); p.raf = requestAnimationFrame(protoTick);
   }
@@ -829,7 +846,14 @@
     ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke();
     for (let i = 0; i < p.trail.length; i++) { const a = (i + 1) / p.trail.length; ctx.globalAlpha = a * 0.45; ctx.fillStyle = '#0f6cbd'; ctx.beginPath(); ctx.arc(p.trail[i][0], p.trail[i][1], (5 * a) / v.z, 0, 7); ctx.fill(); }
     ctx.globalAlpha = 1;
-    const at = WB.connAt(o, Math.min(1, p.u));
+    if (p.bridge) {
+      const br = p.bridge, k = Math.min(1, br.t);
+      ctx.strokeStyle = 'rgba(15,108,189,.45)'; ctx.lineWidth = 2 / v.z; ctx.setLineDash([5 / v.z, 5 / v.z]);
+      ctx.beginPath(); ctx.moveTo(br.a[0], br.a[1]); ctx.lineTo(br.b[0], br.b[1]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    const at = p.bridge
+      ? [p.bridge.a[0] + (p.bridge.b[0] - p.bridge.a[0]) * Math.min(1, p.bridge.t), p.bridge.a[1] + (p.bridge.b[1] - p.bridge.a[1]) * Math.min(1, p.bridge.t)]
+      : WB.connAt(o, Math.min(1, p.u));
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(at[0], at[1], 9 / v.z, 0, 7); ctx.fill();
     ctx.fillStyle = '#0f6cbd'; ctx.beginPath(); ctx.arc(at[0], at[1], 6.5 / v.z, 0, 7); ctx.fill();
     if (p.label) {
