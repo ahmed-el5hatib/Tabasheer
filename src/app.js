@@ -360,7 +360,7 @@
     root.append(bg);
   }
   function helpModal() {
-    const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%, Ctrl + 3 zoom to selection'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Ruler on / off', 'Alt + R (mouse wheel over it rotates it)'], ['Lasso', 'Alt + Q'], ['Laser pointer', 'Alt + L'], ['Edit text', 'Double-click or Enter'], ['Group / Ungroup', 'Ctrl + G / Ctrl + Shift + G'], ['Tidy the ink / turn ink into a shape', 'Alt + B / Alt + Shift + B'], ['Nudge the selection', 'Arrow keys'], ['Pen presets / select / zoom without the toolbar', 'Alt + 1, 2, 3 (black, red, galaxy pen), Alt + S, Alt + + and Alt + -'], ['Find on the board', 'Ctrl + F (Enter for the next match, Esc to close)'], ['Presenter mode', 'Ctrl + Shift + P'], ['Slides while presenting', 'Page Up / Page Down, arrow keys, Enter'], ['Ink bar while presenting', 'I (or use the bar at the bottom)'], ['Spotlight, laser, zoom to a box while presenting', 'S / L / Z then drag a box (0 fits the board again)']];
+    const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%, Ctrl + 3 zoom to selection'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Ruler on / off', 'Alt + R (mouse wheel over it rotates it)'], ['Lasso', 'Alt + Q'], ['Laser pointer', 'Alt + L'], ['Edit text', 'Double-click or Enter'], ['Group / Ungroup', 'Ctrl + G / Ctrl + Shift + G'], ['Tidy the ink / turn ink into a shape', 'Alt + B / Alt + Shift + B'], ['Nudge the selection', 'Arrow keys'], ['Pen presets / select / zoom without the toolbar', 'Alt + 1, 2, 3 (black, red, galaxy pen), Alt + S, Alt + + and Alt + -'], ['Find on the board', 'Ctrl + F (Enter for the next match, Esc to close)'], ['Presenter mode', 'Ctrl + Shift + P'], ['Slides while presenting', 'Page Up / Page Down, arrow keys, Enter'], ['Ink bar while presenting', 'I (or use the bar at the bottom)'], ['Spotlight, laser, zoom to a box while presenting', 'S / L / Z then drag a box (0 fits the board again)'], ['All slides while presenting', 'O (click a slide to jump to it, O or Esc closes the list)']];
     infoModal('Help: keyboard shortcuts', h('table', null, rows.map(r => h('tr', null, h('td', null, r[0]), h('td', null, r[1])))));
   }
   function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.5 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
@@ -2214,7 +2214,7 @@
   S.addFrame = addFrame; S.slideshow = slideshow;
   /* ---------- presenter mode ---------- */
   /* Ctrl+Shift+P (or Settings > Presenter mode): full screen, toolbars hidden. Keys while presenting: L laser, S spotlight on/off, Z then drag a box to zoom to it, 0 back to the whole board, Esc leaves. */
-  const presenter = { on: false, spot: null, zoomSel: null, hud: null, fi: -1, tiv: null };
+  const presenter = { on: false, spot: null, zoomSel: null, hud: null, fi: -1, tiv: null, grid: null };
   function presenterSpot(on) {
     if (presenter.spot) { presenter.spot.remove(); presenter.spot = null; document.removeEventListener('pointermove', presenter.spotMove, true); }
     if (!on) return;
@@ -2253,6 +2253,28 @@
     S.board.view.z = Math.min(5, S.board.view.z);
     touch(); draw(); presenterCount();
   }
+  /* A lecturer answering "go back to the diagram from earlier" should not have to step through slides: O opens a grid of every slide
+     frame, rendered as it looks on the board, and one click jumps the camera there. */
+  function presenterOverview() {
+    const old = $('#presentGrid');
+    if (old) { old.remove(); presenter.grid = null; return; }
+    if (!presenter.on) return;
+    const fr = presenterFrames();
+    if (!fr.length) { toast('No slide frames on this board'); return; }
+    const wrap = h('div', { class: 'pgwrap' });
+    fr.forEach((f, i) => {
+      const objs = WB.visibleObjs(S.board).filter(o => { const b = WB.bbox(o); return b.x < f.x + f.w && b.x + b.w > f.x && b.y < f.y + f.h && b.y + b.h > f.y; });
+      let src = '';
+      try { const c = WB.renderObjs(S.board, objs, { pad: 0, scale: Math.min(1.2, 320 / f.w), bounds: { x: f.x, y: f.y, x2: f.x + f.w, y2: f.y + f.h } }); src = c.toDataURL('image/jpeg', 0.72); } catch (e) { }
+      wrap.append(h('button', { class: 'pgcell' + (i === presenter.fi ? ' on' : ''), title: f.name || ('Slide ' + (i + 1)), onclick: () => { presenterOverview(); presenterGo(i); } },
+        h('img', { src, alt: '' }), h('span', { class: 'pgn' }, String(i + 1))));
+    });
+    const grid = h('div', { id: 'presentGrid', onpointerdown: (e) => e.stopPropagation() },
+      h('div', { class: 'pgtitle' }, 'Slides (' + fr.length + ') - click one to jump there, O or Esc closes this'), wrap);
+    document.body.append(grid); presenter.grid = grid;
+  }
+  S.presenterOverview = presenterOverview;
+
   function presenterHudToggle(force) {
     const on = force === undefined ? !presenter.hud : force;
     if (presenter.hud) { presenter.hud.remove(); presenter.hud = null; }
@@ -2276,6 +2298,7 @@
       bt('Eraser (4)', 'Eraser', () => { S.tool = 'erase'; renderChrome(); draw(); presenterHudToggle(true); }, S.tool === 'erase'),
       bt('Laser pointer (5)', 'Laser', () => { setTool('laser'); presenterHudToggle(true); }, S.tool === 'laser'),
       bt('Undo the last stroke (Ctrl+Z)', 'Undo', () => { undo(); presenterHudToggle(true); }),
+      ...(presenterFrames().length ? [bt('All slides (O)', 'Slides', () => presenterOverview())] : []),
       h('span', { class: 'phsep' }),
       ...(presenterFrames().length ? [bt('Previous slide (Page Up)', '\u2039', () => presenterGo(presenter.fi < 0 ? 0 : presenter.fi - 1)),
         bt('Next slide (Page Down)', '\u203a', () => presenterGo(presenter.fi < 0 ? 0 : presenter.fi + 1)),
@@ -2301,7 +2324,7 @@
     const on = force === undefined ? !presenter.on : force; if (on === presenter.on) return; presenter.on = on;
     document.documentElement.classList.toggle('presenter', on);
     if (on) { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { }); toast('Presenter mode: L laser, S spotlight, Z zoom to a box, 0 fit board, Page Up / Page Down for slides, I for the ink bar, Esc to leave'); setTool('select'); presenter.fi = -1; presenterHudToggle(true); }
-    else { presenterHudToggle(false); presenter.fi = -1; presenterSpot(false); if (presenter.zoomSel) { presenter.zoomSel.remove(); presenter.zoomSel = null; } if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); }
+    else { const pg = $('#presentGrid'); if (pg) pg.remove(); presenter.grid = null; presenterHudToggle(false); presenter.fi = -1; presenterSpot(false); if (presenter.zoomSel) { presenter.zoomSel.remove(); presenter.zoomSel = null; } if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); }
     renderChrome();
   }
   S.presenter = presenterToggle;
@@ -2310,12 +2333,13 @@
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && k === 'p') { presenterToggle(); e.preventDefault(); return; }
     if (!presenter.on || e.ctrlKey || e.altKey || e.metaKey) return;
-    if (k === 'escape') { presenterToggle(false); e.preventDefault(); }
+    if (k === 'escape') { if ($('#presentGrid')) { presenterOverview(); } else presenterToggle(false); e.preventDefault(); }
     else if (k === 's') { presenterSpot(!presenter.spot); e.preventDefault(); }
     else if (k === 'l') { setTool('laser'); renderChrome(); e.preventDefault(); }
     else if (k === 'z') { presenterZoomBox(); e.preventDefault(); }
     else if (k === '0') { fitView(); e.preventDefault(); }
     else if (k === 'i') { presenterHudToggle(); e.preventDefault(); e.stopPropagation(); }
+    else if (k === 'o') { presenterOverview(); e.preventDefault(); e.stopPropagation(); }
     else if (k === 'arrowright' || k === 'arrowdown' || k === 'pagedown' || k === 'enter' || k === 'n') { presenterGo(presenter.fi < 0 ? 0 : presenter.fi + 1); e.preventDefault(); e.stopPropagation(); }
     else if (k === 'arrowleft' || k === 'arrowup' || k === 'pageup' || k === 'backspace' || k === 'p') { presenterGo(presenter.fi < 0 ? 0 : presenter.fi - 1); e.preventDefault(); e.stopPropagation(); }
     else if (k === 'home') { presenterGo(0); e.preventDefault(); e.stopPropagation(); }

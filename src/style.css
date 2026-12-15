@@ -411,6 +411,15 @@ html.presenter canvas#board.draw { cursor: crosshair; }
 #presentHud #presentTimer.on { background: rgba(255,255,255,.22); font-weight: 700; }
 #presentHud #presentTimer.warn { color: #ffb27a; }
 #presentHud #presentTimer.late { color: #ff8a95; }
+/* the slide overview in presenter mode: every frame as it looks, one click to jump */
+#presentGrid { position: fixed; inset: 0; background: rgba(14,14,16,.88); z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px; font: 13px/1.2 system-ui, sans-serif; color: #fff; }
+#presentGrid .pgtitle { opacity: .8; }
+#presentGrid .pgwrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; width: min(1100px, 100%); max-height: 78vh; overflow: auto; }
+#presentGrid .pgcell { position: relative; padding: 0; border: 2px solid rgba(255,255,255,.18); border-radius: 8px; background: #fff; cursor: pointer; overflow: hidden; aspect-ratio: 16 / 9; }
+#presentGrid .pgcell.on { border-color: #2b6cb0; box-shadow: 0 0 0 2px #2b6cb0; }
+#presentGrid .pgcell img { width: 100%; height: 100%; object-fit: contain; display: block; }
+#presentGrid .pgn { position: absolute; left: 4px; top: 4px; background: rgba(0,0,0,.6); color: #fff; border-radius: 4px; padding: 1px 5px; font-size: 11px; }
+
 /* the ink and shape palettes belong to the toolbar, which is hidden while presenting; the presenter bar carries what a lecturer needs instead */
 html.presenter .flyout, html.presenter .inkbar { display: none !important; }
 #spotlight { position: fixed; inset: 0; z-index: 90; pointer-events: none; background: radial-gradient(circle 130px at var(--x, 50%) var(--y, 50%), transparent 0, transparent 100px, rgba(0,0,0,.72) 135px); }
