@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New: O in presenter mode opens a grid of every slide, each rendered as it looks on the board and numbered, and one click jumps the camera straight there. Answering "go back to the diagram from earlier" used to mean stepping back through the deck one Page Up at a time. The presenter bar has a Slides button for it too, and Esc closes the list without leaving presenter mode.
+- Fix: the presenter-mode hint now names the slide keys, the ink bar and the slide list as well as L, S, Z, 0 and Esc.
+
 ## 1.3.5 (14 Dec 2026)
 
 The class-facing batch: a new mark and wordmark, a deck you can hand out as one PDF, presenter mode that runs the slides and the clock from the projector, a search box in the gallery with Duplicate, find on the board, and a packet that no longer jumps between connectors.
