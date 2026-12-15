@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.3.6 (15 Dec 2026)
 
+- New: O opens the slide grid while presenting, and now in the F5 slideshow too: every slide as it looks, numbered, one click to jump. Esc closes the grid and leaves you presenting.
+- New: the slideshow starts on the slide the board is looking at, not always at the first one, so a class that has been working on slide 5 presents from slide 5.
 - New: O in presenter mode opens a grid of every slide, each rendered as it looks on the board and numbered, and one click jumps the camera straight there. Answering "go back to the diagram from earlier" used to mean stepping back through the deck one Page Up at a time. The presenter bar has a Slides button for it too, and Esc closes the list without leaving presenter mode.
 - Fix: the presenter-mode hint now names the slide keys, the ink bar and the slide list as well as L, S, Z, 0 and Esc.
 
