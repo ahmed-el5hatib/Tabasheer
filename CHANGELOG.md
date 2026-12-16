@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.7 (16 Dec 2026)
+
+- New: B blanks the screen while presenting, and in the F5 slideshow, so the class can talk with the slide out of the way. The timer keeps running and the ink stays where it was; a click, B or Esc brings the board back, and Esc on the blank screen does not end the presentation. The presenter bar has a Blank button for it too.
+- Fix: Esc and B in the slideshow were handled by both the presenter keys and the slideshow keys, so B opened the blank screen and shut it again in the same keypress, and Esc on a blank screen ended the show instead of uncovering the slide.
+
 ## 1.3.6 (15 Dec 2026)
 
 - New: O opens the slide grid while presenting, and now in the F5 slideshow too: every slide as it looks, numbered, one click to jump. Esc closes the grid and leaves you presenting.

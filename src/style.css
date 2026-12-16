@@ -411,6 +411,9 @@ html.presenter canvas#board.draw { cursor: crosshair; }
 #presentHud #presentTimer.on { background: rgba(255,255,255,.22); font-weight: 700; }
 #presentHud #presentTimer.warn { color: #ffb27a; }
 #presentHud #presentTimer.late { color: #ff8a95; }
+/* blank screen while presenting: the class keeps talking, the slide steps aside */
+#blankVeil { position: fixed; inset: 0; background: #0d0d0f; z-index: 90; cursor: none; }
+
 /* the slide overview in presenter mode: every frame as it looks, one click to jump */
 #presentGrid { position: fixed; inset: 0; background: rgba(14,14,16,.88); z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px; font: 13px/1.2 system-ui, sans-serif; color: #fff; }
 #presentGrid .pgtitle { opacity: .8; }
