@@ -153,7 +153,7 @@ The app is offline except for one thing: an update check. At start (switch it of
 
 On Linux the check is the same, against the same repository and the same Releases, but the app never downloads or runs an installer: `update-config.json` has a `platforms.linux` entry (`openReleasePage: true`, matching `*.AppImage` and `*.deb`). When a newer Release exists the prompt offers "Open download page", which opens that Release's github.com page in the system browser, and you download the AppImage or .deb yourself. The download/install steps do nothing on this path. A config without a `platforms` section behaves exactly as older versions did (the Windows flow on every platform).
 
-Before publishing to a PUBLIC repository note that the app contains Microsoft artwork that is not licensed for redistribution (see Licences below); the script prints this notice and grants no licence.
+The repository is public. Everything the app ships is either original or open-licensed (see Third-party material and licensing below and `NOTICE-ICONS.md`); the publish script prints a short summary of the third-party artwork and its licences before it does anything.
 Publish a new version (needs Node.js, Git and the GitHub CLI; run `gh auth login` once, browser sign-in, no token to paste):
 1. Raise `version` in `package.json`, run `npm run dist`.
 2. `node scripts/publish-release.js https://github.com/AbdulRahman-Whale/WhiteBoard_Clone.git` (or `publish.bat <url>`; it needs the URL as an argument, it does not ask). If you unzipped the combined download, the Setup exe sits next to the source folder, so add `--setup ..\Whiteboard-Setup-1.2.5.exe` (on Windows). Add `--dry-run` first to see the plan; nothing on GitHub changes. It shows a plan first (new files, existing files it would overwrite, untouched files) and waits for you to type `yes` (or pass `--yes`). It never deletes files that are in the repository but not part of the app and never forces a push; if the repository changed meanwhile, it stops. It pushes the source (no node_modules, dist or captured reference data; an existing repository README.md is overwritten, and the old one stays in git history) and creates Release `v<version>` with TWO files: `Whiteboard-Setup-<version>.exe` and `Whiteboard-Source-<version>.zip` (built by the script itself, no zip tool needed). It refuses to reuse an existing tag and requires the tag to equal the package.json version. Options: `--tag`, `--setup`, `--notes`, `--branch`, `--no-push-source`, `--yes`, `--dry-run`.
@@ -226,13 +226,11 @@ Passing tests are regression checks against this project's own expectations. The
 - `THIRD_PARTY_NOTICES.txt` lists third-party components. Keep `LICENSE.electron.txt` and `LICENSES.chromium.html` with an installed app.
 - Dune Rise font: SIL Open Font License, bundled in `src/fonts`, Latin characters only.
 - PDF handling uses PDF.js (Apache 2.0).
-- The toolbar icons, selection-bar icons and some textures are Microsoft artwork, taken from the web build of Microsoft Whiteboard at development time for a personal offline copy. They are not licensed for redistribution. Keep this repository private, and do not redistribute the installer or the artwork. Nothing in this repository grants a licence for them.
+- Icons: the line icons are Lucide (ISC, copyright Lucide Contributors, parts derived from Feather under MIT); the reaction faces are Twemoji graphics (CC-BY 4.0, copyright Twitter, Inc and other contributors); the header and panel icons are Microsoft Fluent UI System Icons (MIT, copyright Microsoft Corporation); the sticky-note swatches, arrows, stickers, the diagram symbols and the app mark are original to this project. `NOTICE-ICONS.md` says which is which and carries the licence texts, and `THIRD_PARTY_NOTICES.txt` lists the rest.
+- Artwork that had been read from the web build of Microsoft Whiteboard during early development was replaced before this repository was published, so none of it ships and none of it is in this repository. The app is not affiliated with Microsoft (see below).
 - No licence is granted for this project's own code.
 
 ## Not affiliated with Microsoft
 
 This is an independent personal project. Microsoft, Microsoft Whiteboard, Windows and related marks belong to Microsoft Corporation. This project is not produced, endorsed or supported by Microsoft.
 
-
-## Third-party material
-THIRD_PARTY_NOTICES.txt. Keep `LICENSE.electron.txt` and `LICENSES.chromium.html` with an installed app. The toolbar and selection-bar icons and some textures are Microsoft artwork read at development time from the web build of Microsoft Whiteboard (https://whiteboard.cloud.microsoft/) through the owner's own signed-in session, for a personal offline copy. They are not licensed for redistribution.

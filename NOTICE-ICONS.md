@@ -4,7 +4,7 @@ The toolbar, menu and panel artwork is original or open-licensed. Artwork read f
 
 - Lucide icons (line icons in `src/icons-open.js`): ISC licence, copyright (c) Lucide Contributors, parts derived from Feather (MIT, copyright (c) Cathy Lim). https://lucide.dev
 - Twemoji graphics (reaction faces in `src/icons-open.js`): copyright Twitter, Inc and other contributors, licensed CC-BY 4.0. https://creativecommons.org/licenses/by/4.0/ . Source: the `@twemoji/svg` package.
-- Fluent UI System Icons (`src/fluent.js`): MIT, copyright (c) Microsoft Corporation. https://github.com/microsoft/fluentui-system-icons
+- Fluent UI System Icons (`src/fluent.js`, and the header, timer-panel and panel glyphs written inline in `src/app.js` from that family): MIT, copyright (c) Microsoft Corporation. https://github.com/microsoft/fluentui-system-icons
 - Sticky-note swatches, arrow icons and pen drawings: original to this project.
 
 Lucide licence text:

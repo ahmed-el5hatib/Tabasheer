@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fix: the licensing notes were out of date and told readers the opposite of what the repository now ships. The README said the toolbar icons were Microsoft artwork that could not be redistributed and that the repository should stay private; the icons are Lucide (ISC), Twemoji (CC-BY 4.0) and Fluent UI System Icons (MIT) plus original artwork, all documented in NOTICE-ICONS.md. The README, the publishing section, the duplicate section at the end and the notice the publish script prints now state the real licences, and the stray duplicate section is gone.
+- Fix: the timer panel's five glyphs (stop, minus, plus, play, pause) were the last artwork in the source described as read from another product's web build, and I could not trace them to an open-licensed original. They are now drawn from plain geometry here, so nothing in the panel is traced from someone else's artwork.
+
 ## 1.3.7 (16 Dec 2026)
 
 - New: B blanks the screen while presenting, and in the F5 slideshow, so the class can talk with the slide out of the way. The timer keeps running and the ink stays where it was; a click, B or Esc brings the board back, and Esc on the blank screen does not end the presentation. The presenter bar has a Blank button for it too.

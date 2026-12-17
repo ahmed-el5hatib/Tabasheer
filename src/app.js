@@ -552,13 +552,14 @@
     const lvl = run && !S.timerDone ? (left <= Math.ceil(total * .25) ? 2 : left <= Math.ceil(total * .5) ? 1 : 0) : 0, lvlCol = ['', '#f36323', '#e3182d'][lvl]; /* web: orange at <=50% left, red at <=25% left (measured with 15 s and 30 s timers) */
     const R = 73.5, C = 2 * Math.PI * R, frac = run ? left / total : 1;
     const mm = String(Math.floor(left / 60)).padStart(2, '0'), ss = String(left % 60).padStart(2, '0');
-    /* icons: inline SVG paths read from the web timer panel (dev-time capture, Fluent System Icons family; whiteboard.cloud.microsoft) */
+    /* the timer's own glyphs, drawn here from plain geometry (a rectangle, a line, a cross, a triangle, two bars) so nothing in the
+       panel is traced from another product's artwork */
     const ic = {
-      stop: '<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M15.5 4c.28 0 .5.22.5.5v11a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5v-11c0-.28.22-.5.5-.5h11Zm-11-1C3.67 3 3 3.67 3 4.5v11c0 .83.67 1.5 1.5 1.5h11c.83 0 1.5-.67 1.5-1.5v-11c0-.83-.67-1.5-1.5-1.5h-11Z"/></svg>',
-      minus: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M3 8c0-.28.22-.5.5-.5h9a.5.5 0 0 1 0 1h-9A.5.5 0 0 1 3 8Z"/></svg>',
-      plus: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2c.28 0 .5.22.5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5c0-.28.22-.5.5-.5Z"/></svg>',
-      play: '<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M17.22 8.69a1.5 1.5 0 0 1 0 2.62l-10 5.5A1.5 1.5 0 0 1 5 15.5v-11a1.5 1.5 0 0 1 2.22-1.3l10 5.5Zm-.48 1.75a.5.5 0 0 0 0-.88l-10-5.5A.5.5 0 0 0 6 4.5v11c0 .38.4.62.74.44l10-5.5Z"/></svg>',
-      pause: '<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="4.5" y="3.5" width="4" height="13" rx="1.5"/><rect x="11.5" y="3.5" width="4" height="13" rx="1.5"/></svg>'
+      stop: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
+      minus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+      plus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+      play: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M7 4.5v15l13-7.5z"/></svg>',
+      pause: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"/></svg>'
     };
     const nu = h('div', { class: 'timerpanel', id: 'timerPanel' },
       h('div', { class: 'tpface' },
