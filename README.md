@@ -14,7 +14,7 @@ An offline whiteboard for teachers, students and researchers, for any language. 
 
 The name Tabasheer is final (set in one place, `src/brand.js`). The installer file name `Whiteboard-Setup-<version>.exe`, the data folder `Whiteboard` and the package id are kept as they are on purpose, so existing installs keep their boards and the updater keeps working.
 
-Current version: **1.3.8** (see CHANGELOG.md).
+Current version: **1.3.9** (see CHANGELOG.md).
 
 ![The Tabasheer window with a board open: two stages, a two-way connector pair, an elbow connector, a sticky note, a text label and ink](docs/shots/tabasheer-board.png)
 
@@ -97,7 +97,7 @@ Original code and artwork unless listed in `NOTICE-ICONS.md` (fonts SIL OFL, Mat
 - Board background: none, dots, lines, diagonal grid, grid, plus a few larger variants; optional default background for new boards
 
 **Timer and presenting**
-- Timer with minute and second inputs, start, pause and stop, +1 / −1 minute, a ring that turns orange at half time and red at a quarter left, an alarm sound, and a reset to 05:00
+- Timer with minute and second inputs, one-click durations of 1, 5, 10 and 15 minutes, start, pause and stop, +1 / −1 minute, a ring that turns orange at half time and red at a quarter left, an alarm sound, and a reset to 05:00
 - Present full screen (F11)
 
 **Import and export**

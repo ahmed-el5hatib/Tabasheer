@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.9 (18 Dec 2026)
+
+- New: the timer panel has one-click durations, 1m, 5m, 10m and 15m, inside the ring under the digits. Setting a five-minute exercise meant typing into two fields with a class waiting; the chips keep the panel's measured size and are hidden while the timer runs. The typed fields and the minus/plus buttons are unchanged.
+
 ## 1.3.8 (17 Dec 2026)
 
 - Fix: the licensing notes were out of date and told readers the opposite of what the repository now ships. The README said the toolbar icons were Microsoft artwork that could not be redistributed and that the repository should stay private; the icons are Lucide (ISC), Twemoji (CC-BY 4.0) and Fluent UI System Icons (MIT) plus original artwork, all documented in NOTICE-ICONS.md. The README, the publishing section, the duplicate section at the end and the notice the publish script prints now state the real licences, and the stray duplicate section is gone.

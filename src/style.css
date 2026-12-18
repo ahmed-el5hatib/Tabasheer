@@ -305,6 +305,10 @@ textarea.inline::placeholder { color: rgba(0,0,0,.4); opacity: 1; }
 .selpop { }
 
 .timerpanel .tpparty { z-index: 1; position: relative; } .timerpanel .tpbar.tpup { justify-content: center; font: 400 14px 'Segoe UI', system-ui, sans-serif; color: #242424; }
+/* one-click durations, inside the ring so the panel keeps its measured 168x216 size: a class sets a five-minute exercise without typing */
+.timerpanel .tppresets { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; gap: 4px; z-index: 2; }
+.timerpanel .tpp { height: 20px; min-width: 26px; padding: 0 6px; border: 1px solid #d1d1d1; border-radius: 10px; background: #fff; color: #242424; font: 400 11px 'Segoe UI', system-ui, sans-serif; cursor: pointer; }
+.timerpanel .tpp:hover { background: #f0f0f0; }
 
 .commentcard { position: absolute; z-index: 9; width: 242px; box-sizing: border-box; background: #fff; border: 2px solid #94409e; border-radius: 8px; padding: 8px 10px 8px 10px; box-shadow: 0 2px 8px rgba(0,0,0,.16); font: 400 14px 'Segoe UI', system-ui, sans-serif; color: #242424; }
 .commentcard .cchead { display: flex; align-items: center; height: 24px; gap: 6px; margin-left: -4px; }
