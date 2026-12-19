@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Presenter view</title>
+<style>
+  :root { --bg:#141517; --panel:#1d1f22; --line:#2c2f33; --text:#f2f3f5; --dim:#9aa0a6; --accent:#0f7b6c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; }
+  #wrap { display: grid; grid-template-columns: 1fr 320px; grid-template-rows: 1fr auto; height: 100%; gap: 14px; padding: 14px; }
+  #cur { grid-column: 1; grid-row: 1; background: #000; border: 1px solid var(--line); border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #cur img { max-width: 100%; max-height: 100%; display: block; }
+  #side { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .lbl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
+  #nextBox { background: #000; border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; aspect-ratio: 16/9; }
+  #nextBox img { max-width: 100%; max-height: 100%; display: block; }
+  #clock { font-size: 40px; font-weight: 600; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+  #elapsed { font-size: 26px; font-variant-numeric: tabular-nums; color: var(--dim); }
+  #count { font-size: 20px; font-variant-numeric: tabular-nums; }
+  #name { color: var(--dim); font-size: 13px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #bar { grid-column: 1; grid-row: 2; display: flex; gap: 10px; align-items: center; }
+  button { font: inherit; font-size: 15px; color: var(--text); background: #24272b; border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; cursor: pointer; }
+  button:hover { background: #2c3035; }
+  button.primary { background: var(--accent); border-color: var(--accent); }
+  #hint { color: var(--dim); font-size: 12px; margin-left: auto; }
+  #empty { color: var(--dim); font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="cur"><span id="empty">Waiting for the board…</span></div>
+  <div id="side">
+    <div class="card"><div class="lbl">Next</div><div id="nextBox"></div></div>
+    <div class="card"><div class="lbl">Time</div><div id="clock">--:--</div><div id="elapsed">00:00</div></div>
+    <div class="card"><div class="lbl">Slide</div><div id="count">– / –</div><div id="name"></div></div>
+  </div>
+  <div id="bar">
+    <button id="prev" title="Previous slide (Left arrow in the board window)">◀ Prev</button>
+    <button id="next" class="primary" title="Next slide (Right arrow in the board window)">Next ▶</button>
+    <button id="black" title="Blank the projected screen (B in the board window)">Blank</button>
+    <span id="hint">Arrows work here and in the board window</span>
+  </div>
+</div>
+<script>
+  const B = window.presenterBridge || null;
+  const cur = document.getElementById('cur'), nextBox = document.getElementById('nextBox');
+  const clock = document.getElementById('clock'), elapsed = document.getElementById('elapsed');
+  const count = document.getElementById('count'), name = document.getElementById('name');
+  let started = null;
+  const two = (n) => String(n).padStart(2, '0');
+  function tick() {
+    const d = new Date();
+    clock.textContent = two(d.getHours()) + ':' + two(d.getMinutes());
+    if (started) { const s = Math.max(0, Math.floor((Date.now() - started) / 1000)); elapsed.textContent = two(Math.floor(s / 60)) + ':' + two(s % 60); }
+  }
+  setInterval(tick, 1000); tick();
+  function paint(st) {
+    if (!st) return;
+    if (st.startedAt) started = st.startedAt;
+    if (st.cur) { cur.innerHTML = ''; const i = new Image(); i.src = st.cur; cur.append(i); }
+    else cur.innerHTML = '<span id="empty">No slide frames on this board</span>';
+    if (st.next) { nextBox.innerHTML = ''; const i = new Image(); i.src = st.next; nextBox.append(i); }
+    else nextBox.innerHTML = '<span style="color:#9aa0a6;font-size:12px">Last slide</span>';
+    count.textContent = st.idx >= 0 ? (st.idx + 1) + ' / ' + st.total : '– / ' + st.total;
+    name.textContent = st.name || '';
+  }
+  if (B) B.onState(paint);
+  const cmd = (c) => { if (B) B.cmd(c); };
+  document.getElementById('prev').onclick = () => cmd('prev');
+  document.getElementById('next').onclick = () => cmd('next');
+  document.getElementById('black').onclick = () => cmd('blank');
+  addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { cmd('next'); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { cmd('prev'); e.preventDefault(); }
+    else if (e.key.toLowerCase() === 'b') { cmd('blank'); e.preventDefault(); }
+  });
+</script>
+</body>
+</html>

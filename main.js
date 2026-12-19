@@ -41,6 +41,25 @@ ipcMain.handle('update:install', async () => {
   await new Promise((res, rej) => { child.once('error', rej); child.once('spawn', res); });
   child.unref(); setTimeout(() => app.quit(), 600); return { launched: true };
 });
+/* Presenter view: a second window a lecturer can drag to their own screen (or to the laptop panel while the projector shows the
+   board), with the current slide, the next one, the clock and the elapsed time. It never draws the board itself: the board window
+   sends it two pictures and a counter, and the presenter window sends back next/prev/blank. */
+let presenterWin = null;
+ipcMain.handle('presenter:open', async () => {
+  if (presenterWin && !presenterWin.isDestroyed()) { presenterWin.focus(); return true; }
+  presenterWin = new BrowserWindow({
+    width: 1180, height: 760, title: 'Presenter view', backgroundColor: '#141517',
+    webPreferences: { preload: path.join(__dirname, 'presenter-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  presenterWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  presenterWin.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://local/')) e.preventDefault(); });
+  presenterWin.on('closed', () => { presenterWin = null; if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('presenter:closed'); });
+  await presenterWin.loadURL('app://local/presenter.html');
+  return true;
+});
+ipcMain.handle('presenter:close', () => { if (presenterWin && !presenterWin.isDestroyed()) presenterWin.close(); return true; });
+ipcMain.on('presenter:state', (_e, st) => { if (presenterWin && !presenterWin.isDestroyed()) presenterWin.webContents.send('presenter:state', st); });
+ipcMain.on('presenter:cmd', (_e, c) => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('presenter:cmd', c); });
 let exportPdfUrl = null;
 /* Vector PDF: the renderer sends the board as SVG; a hidden window prints it, so text stays text (fonts embedded) and shapes stay paths. */
 ipcMain.handle('export:pdf', async (_e, svg, w, h) => {
