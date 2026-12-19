@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.3.10 (19 Dec 2026)
+## 1.3.11 (19 Dec 2026)
+
+- "Export slides as one PDF" now asks what you want first: paper (A4, US Letter, or the slide's own size), one, two or four slides per page, no / narrow / normal margins, portrait or landscape, and whether to print each frame's name above its slide. The app remembers the choice for next time.
+- Several slides on one sheet get a hairline edge and their frame names, so a printed handout reads as a set of slides rather than loose text on white paper. Each slide's gradients are kept separate, so a coloured note on one slide no longer takes its colour from a note on another.
+
 
 - Slides handout PDF is now vector in the desktop app: "Export slides as one PDF" builds each frame from the board's SVG instead of a picture of it, so text in the handout is selectable and searchable, and it stays sharp however far you zoom or however large you print it. Without the desktop bridge it still falls back to the raster handout.
 - Fix: "Export as PDF" from the toolbar menu produced a pixel picture of the board even in the desktop app, while the export dialog produced a real vector PDF. Both now take the same vector route.

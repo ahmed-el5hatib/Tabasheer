@@ -52,18 +52,49 @@ ipcMain.handle('export:pdf', async (_e, svg, w, h) => {
   try { await win.loadURL(exportPdfUrl); await new Promise((r) => setTimeout(r, 250)); /* let the embedded faces decode before printing, or Chromium substitutes a system font */ return await win.webContents.printToPDF({ pageSize: { width: w / 96, height: h / 96 }, printBackground: true, margins: { marginType: 'none' } }); }
   finally { win.destroy(); exportPdfUrl = null; try { fs.unlinkSync(file); } catch (e) { } }
 });
-/* Several pages at once, for the slide handout: one hidden window, one page per frame, each page the size of the first frame so the
-   whole deck prints the same shape. Text stays text here too. */
-ipcMain.handle('export:pdf-pages', async (_e, pages) => {
+/* The slide handout: one page per sheet of the chosen paper, with the frames laid out on it. Chromium does the layout, so the
+   slides are real vector SVG on the page and the text stays selectable. opts: paper (a4|letter), margin (mm), perPage (1|2|4),
+   landscape ('auto'|'landscape'|'portrait'), names (print the frame name above each slide). */
+const PAPER_MM = { a4: [210, 297], letter: [215.9, 279.4] };
+ipcMain.handle('export:pdf-pages', async (_e, pages, opts) => {
   const fs = require('fs'), os = require('os'), { pathToFileURL } = require('url');
-  if (!Array.isArray(pages) || !pages.length || pages.length > 200) throw new Error('bad export');
+  if (!Array.isArray(pages) || !pages.length || pages.length > 500) throw new Error('bad export');
   for (const pg of pages) if (!pg || typeof pg.svg !== 'string' || pg.svg.length > 200e6 || !(pg.w > 0 && pg.h > 0 && pg.w < 20000 && pg.h < 20000)) throw new Error('bad export');
-  const w = pages[0].w, h = pages[0].h;
-  const body = pages.map((pg) => '<div class="pg">' + pg.svg.replace(/^<svg([^>]*)width="[^"]*"\s+height="[^"]*"/, '<svg$1width="' + w + '" height="' + h + '"') + '</div>').join('');
+  opts = opts || {};
+  const per = [1, 2, 4].includes(opts.perPage) ? opts.perPage : 1;
+  const mm = PAPER_MM[opts.paper] || null;
+  /* no paper chosen: the page is the slide itself, as before */
+  let pw, ph;
+  if (mm) {
+    const land = opts.landscape === 'landscape' || (opts.landscape !== 'portrait' && pages[0].w > pages[0].h);
+    pw = (land ? mm[1] : mm[0]) * 96 / 25.4; ph = (land ? mm[0] : mm[1]) * 96 / 25.4;
+  } else { pw = pages[0].w; ph = pages[0].h; }
+  const pad = Math.max(0, Math.min(60, opts.margin == null ? 0 : +opts.margin)) * 96 / 25.4;
+  const cols = per === 1 ? 1 : (per === 4 ? 2 : (pw > ph ? 2 : 1));
+  const rows = Math.ceil(per / cols);
+  /* ids inside each SVG (gradients, clip paths) restart per frame, so give every slide its own prefix: two slides on one page
+     would otherwise share a gradient id and the second would pick up the first one's paint */
+  const uniq = (svg, i) => svg.replace(/\bid="([^"]+)"/g, (m, id) => 'id="s' + i + '-' + id + '"').replace(/url\(#([^)]+)\)/g, (m, id) => 'url(#s' + i + '-' + id + ')').replace(/(xlink:href|href)="#([^"]+)"/g, (m, a, id) => a + '="#s' + i + '-' + id + '"');
+  const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const sheets = [];
+  for (let i = 0; i < pages.length; i += per) {
+    const cells = pages.slice(i, i + per).map((pg, j) => '<div class="cell">' + (opts.names && pg.name ? '<div class="nm">' + esc(pg.name) + '</div>' : '') + '<div class="pic">' + uniq(pg.svg, i + j) + '</div></div>').join('');
+    sheets.push('<div class="page">' + cells + '</div>');
+  }
+  const css = '@page{size:' + pw.toFixed(2) + 'px ' + ph.toFixed(2) + 'px;margin:0}html,body{margin:0;background:#fff}'
+    + '.page{width:' + pw.toFixed(2) + 'px;height:' + ph.toFixed(2) + 'px;box-sizing:border-box;padding:' + pad.toFixed(2) + 'px;'
+    + 'display:grid;grid-template-columns:repeat(' + cols + ',1fr);grid-template-rows:repeat(' + rows + ',1fr);gap:8px;page-break-after:always;break-after:page;overflow:hidden}'
+    + '.page:last-child{page-break-after:auto;break-after:auto}'
+    + '.cell{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden}'
+    + '.pic{flex:0 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}'
+    + '.pic svg{width:100%;height:auto;max-width:100%;max-height:100%;display:block}'
+    + '.nm{font:11px system-ui,sans-serif;color:#666;margin-bottom:2px}'
+    /* several slides on a sheet need a hairline, or a white slide on white paper has no edge and the sheet looks half empty */
+    + (per > 1 ? '.pic{border:1px solid #dcdcdc}' : '');
   const file = path.join(os.tmpdir(), 'wb-export-' + Date.now() + '.html');
-  fs.writeFileSync(file, '<!doctype html><meta charset="utf-8"><style>@page{margin:0}html,body{margin:0;background:#fff}.pg{width:' + w + 'px;height:' + h + 'px;overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}svg{display:block}</style>' + body);
+  fs.writeFileSync(file, '<!doctype html><meta charset="utf-8"><style>' + css + '</style>' + sheets.join(''));
   exportPdfUrl = pathToFileURL(file).href; const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
-  try { await win.loadURL(exportPdfUrl); await new Promise((r) => setTimeout(r, 250)); return await win.webContents.printToPDF({ pageSize: { width: w / 96, height: h / 96 }, printBackground: true, margins: { marginType: 'none' }, preferCSSPageSize: false }); }
+  try { await win.loadURL(exportPdfUrl); await new Promise((r) => setTimeout(r, 250)); return await win.webContents.printToPDF({ pageSize: { width: pw / 96, height: ph / 96 }, printBackground: true, margins: { marginType: 'none' }, preferCSSPageSize: true }); }
   finally { win.destroy(); exportPdfUrl = null; try { fs.unlinkSync(file); } catch (e) { } }
 });
 const texengine = require('./texengine');

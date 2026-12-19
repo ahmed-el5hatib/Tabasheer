@@ -363,7 +363,7 @@
     const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%, Ctrl + 3 zoom to selection'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Ruler on / off', 'Alt + R (mouse wheel over it rotates it)'], ['Lasso', 'Alt + Q'], ['Laser pointer', 'Alt + L'], ['Edit text', 'Double-click or Enter'], ['Group / Ungroup', 'Ctrl + G / Ctrl + Shift + G'], ['Tidy the ink / turn ink into a shape', 'Alt + B / Alt + Shift + B'], ['Nudge the selection', 'Arrow keys'], ['Pen presets / select / zoom without the toolbar', 'Alt + 1, 2, 3 (black, red, galaxy pen), Alt + S, Alt + + and Alt + -'], ['Find on the board', 'Ctrl + F (Enter for the next match, Esc to close)'], ['Presenter mode', 'Ctrl + Shift + P'], ['Slides while presenting', 'Page Up / Page Down, arrow keys, Enter'], ['Ink bar while presenting', 'I (or use the bar at the bottom)'], ['Spotlight, laser, zoom to a box while presenting', 'S / L / Z then drag a box (0 fits the board again)'], ['All slides while presenting', 'O (click a slide to jump to it, O or Esc closes the list); O also works in the F5 slideshow'], ['Blank the screen while presenting', 'B (a click, B or Esc brings the board back)']];
     infoModal('Help: keyboard shortcuts', h('table', null, rows.map(r => h('tr', null, h('td', null, r[0]), h('td', null, r[1])))));
   }
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.10 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.11 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -2208,28 +2208,63 @@
   }
   S.exportSlides = exportSlides;
   /* One file for the class: a page per slide frame, so the deck can be printed or sent round after the session. The PNG route downloads a file per frame, which is awkward to hand out. */
-  /* The handout a lecturer prints or posts after the session. The desktop app builds it from the frames' SVG, so the slides are
-     vector: text is selectable and searchable, and print stays sharp at any size. A browser without the bridge falls back to the
+  /* The handout a lecturer prints or posts after the session. Options first, because the useful answers differ: one slide per
+     sheet to project from, two or four for a revision handout, A4 or Letter depending on the country. The desktop app builds it
+     from the frames' SVG, so the slides are vector and the text is selectable; a browser without that bridge falls back to the
      raster handout. */
-  async function exportSlidesPdf() {
+  function slidesPdfDialog() {
     const fr = S.board.frames || []; if (!fr.length) { toast('Add a slide frame first'); return; } closeMenu();
-    const base = (S.board.name || 'board').replace(/[^\w\u0600-\u06FF-]+/g, '_');
+    const ar = document.documentElement.lang === 'ar';
+    const st = Object.assign({ paper: 'a4', perPage: 1, margin: 10, landscape: 'auto', names: false }, S.slidesPdfPrefs || {});
+    const sel = (id, opts, val, dis) => h('select', { id, disabled: !!dis, style: 'height:34px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font:inherit;padding:0 8px' }, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === String(val) }, t)));
+    const paper = sel('sxPaper', [['a4', 'A4 (210 x 297 mm)'], ['letter', 'US Letter (8.5 x 11 in)'], ['', ar ? 'بحجم الشريحة نفسه' : 'The slide\'s own size']], st.paper);
+    const per = sel('sxPer', [[1, ar ? 'شريحة واحدة' : 'One slide'], [2, ar ? 'شريحتان' : 'Two slides'], [4, ar ? 'أربع شرائح' : 'Four slides']], st.perPage);
+    const margin = sel('sxMargin', [[0, ar ? 'بلا هوامش' : 'No margin'], [10, ar ? 'هامش ضيق' : 'Narrow margin'], [16, ar ? 'هامش عادي' : 'Normal margin']], st.margin);
+    const land = sel('sxLand', [['auto', ar ? 'حسب الشريحة' : 'Match the slide'], ['landscape', ar ? 'أفقي' : 'Landscape'], ['portrait', ar ? 'رأسي' : 'Portrait']], st.landscape);
+    const names = h('input', { type: 'checkbox', id: 'sxNames', checked: st.names });
+    const row = (l, el) => h('label', { style: 'display:flex;align-items:center;justify-content:space-between;gap:14px;margin:10px 0' }, h('span', null, l), el);
+    const info = h('div', { style: 'color:var(--text-2);font-size:12px;min-height:32px;max-width:360px' });
+    const upd = () => {
+      const own = paper.value === ''; per.disabled = own; land.disabled = own; names.disabled = own || +per.value === 1;
+      const n = fr.length, perN = own ? 1 : +per.value, sheets = Math.ceil(n / perN);
+      info.textContent = (ar ? n + ' شريحة' : n + ' slide' + (n > 1 ? 's' : '')) + ' → ' + (ar ? sheets + ' ورقة' : sheets + ' sheet' + (sheets > 1 ? 's' : '')) + (own ? (ar ? '، كل ورقة بحجم شريحتها' : ', each sheet the size of its slide') : '') + '.';
+    };
+    [paper, per, margin, land, names].forEach(e => e.addEventListener('input', upd)); upd();
+    const bg = h('div', { class: 'modal-bg' }, h('div', { class: 'modal', style: 'min-width:420px' },
+      h('h2', null, ar ? 'تصدير الشرائح كملف PDF' : 'Export slides as one PDF'),
+      row(ar ? 'مقاس الورق' : 'Paper', paper), row(ar ? 'شرائح في الصفحة' : 'Slides per page', per),
+      row(ar ? 'الهوامش' : 'Margins', margin), row(ar ? 'الاتجاه' : 'Orientation', land),
+      row(ar ? 'اسم كل شريحة' : 'Print the frame name', names), info,
+      h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: () => bg.remove() }, ar ? 'إلغاء' : 'Cancel'), ' ',
+        h('button', { class: 'btn primary', id: 'sxGo', onclick: () => {
+          S.slidesPdfPrefs = { paper: paper.value, perPage: +per.value, margin: +margin.value, landscape: land.value, names: names.checked };
+          bg.remove(); runSlidesPdf(S.slidesPdfPrefs);
+        } }, ar ? 'تصدير' : 'Export'))));
+    root.append(bg);
+  }
+  async function runSlidesPdf(opts) {
+    const fr = S.board.frames || []; if (!fr.length) { toast('Add a slide frame first'); return; }
+    const base = (S.board.name || 'board').replace(/[^\w\u0600-\u06FF-]+/g, '_'), ar = document.documentElement.lang === 'ar';
     const objsIn = (f) => WB.visibleObjs(S.board).filter(o => { const b = WB.bbox(o); return b.x < f.x + f.w && b.x + b.w > f.x && b.y < f.y + f.h && b.y + b.h > f.y; });
     const rectOf = (f) => ({ x: f.x, y: f.y, x2: f.x + f.w, y2: f.y + f.h });
     try {
       if (window.nativeStore && window.nativeStore.exportPdfPages) {
         const pages = [];
-        for (const f of fr) { const r = await WB.exportSvg(S.board, objsIn(f), { pad: 0, transparent: false, bounds: rectOf(f) }); pages.push({ svg: r.svg, w: r.w, h: r.h }); }
-        const buf = await window.nativeStore.exportPdfPages(pages);
+        for (const f of fr) { const r = await WB.exportSvg(S.board, objsIn(f), { pad: 0, transparent: false, bounds: rectOf(f) }); pages.push({ svg: r.svg, w: r.w, h: r.h, name: f.name || '' }); }
+        const buf = await window.nativeStore.exportPdfPages(pages, opts);
         download(base + '_slides.pdf', new Blob([buf], { type: 'application/pdf' }));
-        toast('Exported ' + pages.length + ' slide' + (pages.length > 1 ? 's' : '') + ' as one PDF (text stays selectable)'); return;
+        const sheets = opts && opts.paper ? Math.ceil(pages.length / (+opts.perPage || 1)) : pages.length;
+        toast((ar ? 'تم تصدير ' : 'Exported ') + pages.length + (ar ? ' شريحة في ' : ' slide' + (pages.length > 1 ? 's' : '') + ' in ') + sheets + (ar ? ' ورقة، والنص قابل للتحديد' : ' sheet' + (sheets > 1 ? 's' : '') + ', text stays selectable'));
+        return;
       }
       const canv = fr.map(f => WB.renderObjs(S.board, objsIn(f), { pad: 0, scale: Math.min(3, 1600 / f.w), bounds: rectOf(f) }));
       const blob = await WB.makePdfFromCanvases(canv, S.board.name + ' slides'); download(base + '_slides.pdf', blob);
-      toast('Exported ' + canv.length + ' slide' + (canv.length > 1 ? 's' : '') + ' as one PDF (raster, vector PDF needs the desktop app)');
-    } catch (e) { toast('Could not build the slide PDF'); }
+      toast((ar ? 'تم تصدير ' : 'Exported ') + canv.length + (ar ? ' شريحة كملف PDF (نقطي، التصدير المتجهي يحتاج تطبيق سطح المكتب)' : ' slide' + (canv.length > 1 ? 's' : '') + ' as one PDF (raster, vector PDF needs the desktop app)'));
+    } catch (e) { toast(ar ? 'تعذر إنشاء ملف الشرائح' : 'Could not build the slide PDF'); }
   }
-  S.exportSlidesPdf = exportSlidesPdf;
+  function exportSlidesPdf() { return slidesPdfDialog(); }
+  S.exportSlidesPdf = exportSlidesPdf; S.slidesPdfDialog = slidesPdfDialog;
+
   function setSteps(mode) {
     const sel = S.sel; if (!sel.length) { toast('Select the objects first'); return; } closeMenu();
     if (mode === 'clear') { sel.forEach(o => { delete o.step; }); draw(); toast('Reveal steps cleared'); return; }
