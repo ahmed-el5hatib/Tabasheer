@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix: the README said "No licence is granted for this project's own code" while the repository ships an MIT LICENSE. It now states the MIT licence, what it lets a user or a redistributor do, what it does not cover (the third-party icons, fonts and libraries keep their own terms), and that the Microsoft names belong to Microsoft and the Tabasheer name and mark may not be used to pass off a fork.
+
 ## 1.3.9 (18 Dec 2026)
 
 - New: the timer panel has one-click durations, 1m, 5m, 10m and 15m, inside the ring under the digits. Setting a five-minute exercise meant typing into two fields with a class waiting; the chips keep the panel's measured size and are hidden while the timer runs. The typed fields and the minus/plus buttons are unchanged.
