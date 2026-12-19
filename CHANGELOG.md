@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.3.12 (19 Dec 2026)
+## 1.3.13 (19 Dec 2026)
+
+- Presenter view carries the whole deck: a list of every slide by frame name, one click (or the number keys) to jump straight to it, and the current slide marked in the list. Useful when a student asks to go back to the diagram from ten minutes ago.
+- The class timer shows in the presenter window too, counting down in step with the board's timer and turning red for the last minute, so the time check does not need a glance at the projected screen.
+
 
 - Presenter view on a second screen: entering presenter mode now opens a separate window you can drag to the laptop panel while the projector shows the board. It carries the slide that is up, the next slide as a thumbnail, the clock, how long you have been talking, and the slide counter with the frame's name. Prev, Next and Blank work from that window or from the board window, and closing it leaves the board alone.
 

@@ -25,6 +25,12 @@
   button.primary { background: var(--accent); border-color: var(--accent); }
   #hint { color: var(--dim); font-size: 12px; margin-left: auto; }
   #empty { color: var(--dim); font-size: 15px; }
+  #timer { font-size: 26px; font-variant-numeric: tabular-nums; }
+  #timer.low { color: #ff8a80; }
+  #list { display: flex; flex-direction: column; gap: 2px; }
+  #list button { text-align: left; padding: 7px 10px; font-size: 13px; border: 0; background: transparent; color: var(--dim); border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #list button:hover { background: #24272b; color: var(--text); }
+  #list button.on { background: var(--accent); color: #fff; }
 </style>
 </head>
 <body>
@@ -34,6 +40,11 @@
     <div class="card"><div class="lbl">Next</div><div id="nextBox"></div></div>
     <div class="card"><div class="lbl">Time</div><div id="clock">--:--</div><div id="elapsed">00:00</div></div>
     <div class="card"><div class="lbl">Slide</div><div id="count">– / –</div><div id="name"></div></div>
+    <div class="card" id="timerCard" style="display:none"><div class="lbl">Class timer</div><div id="timer">--:--</div></div>
+    <div class="card" id="listCard" style="display:none;flex:1;min-height:0;display:flex;flex-direction:column">
+      <div class="lbl">Slides</div>
+      <div id="list" style="overflow:auto;min-height:0"></div>
+    </div>
   </div>
   <div id="bar">
     <button id="prev" title="Previous slide (Left arrow in the board window)">◀ Prev</button>
@@ -54,19 +65,50 @@
     clock.textContent = two(d.getHours()) + ':' + two(d.getMinutes());
     if (started) { const s = Math.max(0, Math.floor((Date.now() - started) / 1000)); elapsed.textContent = two(Math.floor(s / 60)) + ':' + two(s % 60); }
   }
-  setInterval(tick, 1000); tick();
+  setInterval(() => { tick(); paintTimer(); }, 1000); tick();
+  let listBuilt = '', timerEnd = null;
   function paint(st) {
     if (!st) return;
     if (st.startedAt) started = st.startedAt;
-    if (st.cur) { cur.innerHTML = ''; const i = new Image(); i.src = st.cur; cur.append(i); }
-    else cur.innerHTML = '<span id="empty">No slide frames on this board</span>';
-    if (st.next) { nextBox.innerHTML = ''; const i = new Image(); i.src = st.next; nextBox.append(i); }
-    else nextBox.innerHTML = '<span style="color:#9aa0a6;font-size:12px">Last slide</span>';
-    count.textContent = st.idx >= 0 ? (st.idx + 1) + ' / ' + st.total : '– / ' + st.total;
-    name.textContent = st.name || '';
+    /* a light update carries only the counter and the timer; the pictures stay as they are */
+    if ('cur' in st) {
+      if (st.cur) { cur.innerHTML = ''; const i = new Image(); i.src = st.cur; cur.append(i); }
+      else cur.innerHTML = '<span id="empty">No slide frames on this board</span>';
+      if (st.next) { nextBox.innerHTML = ''; const i = new Image(); i.src = st.next; nextBox.append(i); }
+      else nextBox.innerHTML = '<span style="color:#9aa0a6;font-size:12px">Last slide</span>';
+    }
+    if (st.total != null) count.textContent = st.idx >= 0 ? (st.idx + 1) + ' / ' + st.total : '– / ' + st.total;
+    if (st.name != null) name.textContent = st.name || '';
+    if (st.names) {
+      const key = st.names.join('|');
+      if (key !== listBuilt) {
+        listBuilt = key;
+        const list = document.getElementById('list'), card = document.getElementById('listCard');
+        card.style.display = st.names.length ? 'flex' : 'none';
+        list.innerHTML = '';
+        st.names.forEach((n, i) => {
+          const b = document.createElement('button');
+          b.textContent = (i + 1) + '. ' + n;
+          b.onclick = () => cmd({ c: 'goto', i });
+          list.append(b);
+        });
+      }
+      [...document.querySelectorAll('#list button')].forEach((b, i) => b.classList.toggle('on', i === st.idx));
+    }
+    if ('timerEnd' in st) timerEnd = st.timerEnd;
+    paintTimer();
+  }
+  function paintTimer() {
+    const card = document.getElementById('timerCard'), el = document.getElementById('timer');
+    if (!timerEnd) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    const s = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
+    el.textContent = two(Math.floor(s / 60)) + ':' + two(s % 60);
+    el.classList.toggle('low', s <= 60);
   }
   if (B) B.onState(paint);
   const cmd = (c) => { if (B) B.cmd(c); };
+  addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; const n = parseInt(e.key, 10); if (n >= 1 && n <= 9 && listBuilt) { const idx = n - 1; if (idx < listBuilt.split('|').length) { cmd({ c: 'goto', i: idx }); e.preventDefault(); } } });
   document.getElementById('prev').onclick = () => cmd('prev');
   document.getElementById('next').onclick = () => cmd('next');
   document.getElementById('black').onclick = () => cmd('blank');

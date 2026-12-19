@@ -363,7 +363,7 @@
     const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%, Ctrl + 3 zoom to selection'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Ruler on / off', 'Alt + R (mouse wheel over it rotates it)'], ['Lasso', 'Alt + Q'], ['Laser pointer', 'Alt + L'], ['Edit text', 'Double-click or Enter'], ['Group / Ungroup', 'Ctrl + G / Ctrl + Shift + G'], ['Tidy the ink / turn ink into a shape', 'Alt + B / Alt + Shift + B'], ['Nudge the selection', 'Arrow keys'], ['Pen presets / select / zoom without the toolbar', 'Alt + 1, 2, 3 (black, red, galaxy pen), Alt + S, Alt + + and Alt + -'], ['Find on the board', 'Ctrl + F (Enter for the next match, Esc to close)'], ['Presenter mode', 'Ctrl + Shift + P'], ['Slides while presenting', 'Page Up / Page Down, arrow keys, Enter'], ['Ink bar while presenting', 'I (or use the bar at the bottom)'], ['Spotlight, laser, zoom to a box while presenting', 'S / L / Z then drag a box (0 fits the board again)'], ['All slides while presenting', 'O (click a slide to jump to it, O or Esc closes the list); O also works in the F5 slideshow'], ['Blank the screen while presenting', 'B (a click, B or Esc brings the board back)']];
     infoModal('Help: keyboard shortcuts', h('table', null, rows.map(r => h('tr', null, h('td', null, r[0]), h('td', null, r[1])))));
   }
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.12 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.13 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -2321,21 +2321,25 @@
     const c = WB.renderObjs(S.board, objs, { pad: 0, scale: Math.min(2, 1200 / f.w), bounds: { x: f.x, y: f.y, x2: f.x + f.w, y2: f.y + f.h } });
     return c.toDataURL('image/png');
   };
-  function presenterPush() {
+  /* full: the two pictures and the list of names, sent when the slide changes; light: just the counter and the timer, sent on a
+     slow beat, because re-rendering two frames every second for a clock would be wasteful on a large board. */
+  function presenterPush(full) {
     if (!(window.nativeStore && window.nativeStore.presenterState)) return;
     const fr = presenterFrames();
-    if (!fr.length) { window.nativeStore.presenterState({ cur: null, next: null, idx: -1, total: 0, name: '', startedAt: presenter.startedAt || Date.now() }); return; }
+    const timerEnd = S.timer ? S.timer.end : null;
+    if (!fr.length) { window.nativeStore.presenterState({ cur: null, next: null, idx: -1, total: 0, name: '', names: [], timerEnd, startedAt: presenter.startedAt || Date.now() }); return; }
     const i = presenter.fi < 0 ? 0 : presenter.fi;
     if (!presenter.startedAt) presenter.startedAt = Date.now();
-    try {
-      window.nativeStore.presenterState({ cur: frameShot(fr[i]), next: i + 1 < fr.length ? frameShot(fr[i + 1]) : null, idx: i, total: fr.length, name: fr[i].name || ('Slide ' + (i + 1)), startedAt: presenter.startedAt });
-    } catch (e) { }
+    const base = { idx: i, total: fr.length, name: fr[i].name || ('Slide ' + (i + 1)), names: fr.map((f, k) => f.name || ('Slide ' + (k + 1))), timerEnd, startedAt: presenter.startedAt };
+    if (full === false) { try { window.nativeStore.presenterState(base); } catch (e) { } return; }
+    try { window.nativeStore.presenterState(Object.assign(base, { cur: frameShot(fr[i]), next: i + 1 < fr.length ? frameShot(fr[i + 1]) : null })); } catch (e) { }
   }
   S.presenterPush = presenterPush;
   if (window.nativeStore && window.nativeStore.onPresenterCmd) window.nativeStore.onPresenterCmd((c) => {
     if (!presenter.on) return;
     /* the first press of Next from an untouched deck should land on slide 1, not on the frame after the one being shown */
     if (c === 'next') presenterGo(presenter.fi < 0 ? 0 : presenter.fi + 1); else if (c === 'prev') presenterGo(presenter.fi < 0 ? 0 : presenter.fi - 1); else if (c === 'blank') blankToggle();
+    else if (c && c.c === 'goto') presenterGo(c.i);
   });
   /* B blanks the screen to the class without leaving the presentation: talking with the slide hidden, then straight back to it. The
      timer keeps running and the ink stays on the board; a click, B or Esc brings the slide back. */
@@ -2422,8 +2426,8 @@
   function presenterToggle(force) {
     const on = force === undefined ? !presenter.on : force; if (on === presenter.on) return; presenter.on = on;
     document.documentElement.classList.toggle('presenter', on);
-    if (on) { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { }); toast('Presenter mode: L laser, S spotlight, Z zoom to a box, 0 fit board, Page Up / Page Down for slides, O slide list, B blank the screen, I for the ink bar, Esc to leave'); setTool('select'); presenter.fi = -1; presenter.startedAt = Date.now(); presenterHudToggle(true); if (window.nativeStore && window.nativeStore.presenterOpen) window.nativeStore.presenterOpen().catch(() => { }); presenterPush(); }
-    else { if (window.nativeStore && window.nativeStore.presenterClose) window.nativeStore.presenterClose().catch(() => { }); presenter.startedAt = null; const pg = $('#presentGrid'); if (pg) pg.remove(); presenter.grid = null; const bv = $('#blankVeil'); if (bv) bv.remove(); presenterHudToggle(false); presenter.fi = -1; presenterSpot(false); if (presenter.zoomSel) { presenter.zoomSel.remove(); presenter.zoomSel = null; } if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); }
+    if (on) { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { }); toast('Presenter mode: L laser, S spotlight, Z zoom to a box, 0 fit board, Page Up / Page Down for slides, O slide list, B blank the screen, I for the ink bar, Esc to leave'); setTool('select'); presenter.fi = -1; presenter.startedAt = Date.now(); presenterHudToggle(true); if (window.nativeStore && window.nativeStore.presenterOpen) window.nativeStore.presenterOpen().catch(() => { }); presenterPush(); clearInterval(presenter.beat); presenter.beat = setInterval(() => presenterPush(false), 2000); }
+    else { clearInterval(presenter.beat); presenter.beat = null; if (window.nativeStore && window.nativeStore.presenterClose) window.nativeStore.presenterClose().catch(() => { }); presenter.startedAt = null; const pg = $('#presentGrid'); if (pg) pg.remove(); presenter.grid = null; const bv = $('#blankVeil'); if (bv) bv.remove(); presenterHudToggle(false); presenter.fi = -1; presenterSpot(false); if (presenter.zoomSel) { presenter.zoomSel.remove(); presenter.zoomSel = null; } if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); }
     renderChrome();
   }
   S.presenter = presenterToggle;
