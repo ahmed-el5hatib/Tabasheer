@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld('nativeStore', {
   load: () => ipcRenderer.invoke('store:load'),
   save: (text) => ipcRenderer.invoke('store:save', text),
   exportPdf: (svg, w, h) => ipcRenderer.invoke('export:pdf', svg, w, h),
+  exportPdfPages: (pages) => ipcRenderer.invoke('export:pdf-pages', pages),
   texDetect: (custom) => ipcRenderer.invoke('tex:detect', custom || ''),
   texCompile: (o) => ipcRenderer.invoke('tex:compile', o),
   texOpen: (url) => ipcRenderer.invoke('tex:open', url),

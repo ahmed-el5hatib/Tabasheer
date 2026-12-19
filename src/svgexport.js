@@ -70,7 +70,11 @@
     text(t, x, y, fill, mw) {
       if (t == null || t === '') return; const s = this.st;
       const fam = /(?:\d+(?:\.\d+)?px)\s+(.*)$/.exec(s.font); if (fam) fam[1].split(',').forEach((n) => this.fonts.add(n.trim().replace(/^["']|["']$/g, '')));
-      const anchor = { left: 'start', start: s.direction === 'rtl' ? 'end' : 'start', center: 'middle', right: 'end', end: s.direction === 'rtl' ? 'start' : 'end' }[s.textAlign] || 'start';
+      /* canvas and SVG disagree on what "left" and "right" mean once the direction is rtl: SVG only knows start and end, and in
+         rtl the start edge is the right one. Getting this wrong pushed Arabic text past the right edge of the slide (and off the
+         page) in the PDF, while the app itself drew it correctly. */
+      const rtlD = s.direction === 'rtl';
+      const anchor = (rtlD ? { left: 'end', right: 'start', start: 'start', end: 'end', center: 'middle' } : { left: 'start', right: 'end', start: 'start', end: 'end', center: 'middle' })[s.textAlign] || 'start';
       const base = { top: 'text-before-edge', hanging: 'hanging', middle: 'central', alphabetic: 'alphabetic', ideographic: 'ideographic', bottom: 'text-after-edge' }[s.textBaseline] || 'alphabetic';
       let fnt = s.font.replace(/"/g, "'"); let px = /([\d.]+)px/.exec(fnt); const msx = Math.hypot(s.m[0], s.m[1]) || 1, pu = this.opt.ptUnit;
       if (this.opt.minFontPt && px && pu && +px[1] * msx / pu < this.opt.minFontPt) { fnt = fnt.replace(px[0], (this.opt.minFontPt * pu / msx).toFixed(2) + 'px'); px = /([\d.]+)px/.exec(fnt); }
@@ -94,25 +98,34 @@
   /* bounding box of a list of objects, in board units */
   WB.objsBounds = (objs) => { let b = null; for (const o of objs) { const q = WB.bbox(o); if (!b) b = { x: q.x, y: q.y, x2: q.x + q.w, y2: q.y + q.h }; else { b.x = Math.min(b.x, q.x); b.y = Math.min(b.y, q.y); b.x2 = Math.max(b.x2, q.x + q.w); b.y2 = Math.max(b.y2, q.y + q.h); } } return b || { x: 0, y: 0, x2: 400, y2: 260 }; };
   const b64 = (buf) => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
-  /* @font-face rules for the font-pack families the drawing uses, so the SVG looks the same on a PC without those fonts */
+  /* @font-face rules for the font families the drawing uses, so the SVG looks the same on a PC without those fonts. Covers the
+     bundled faces from style.css (Dune Rise, Noto Sans Arabic UI) as well as the font pack; both are what the app itself draws with,
+     and an Arabic or Dune Rise title that fell back to a system font in the PDF would change shape and line breaks. */
   WB.svgFontFaces = async (families) => {
+    if (!families || !families.size) return '';
+    const seen = new Set(), rules = [];
+    for (const sheet of [...document.styleSheets]) {
+      let list; try { list = sheet.cssRules; } catch (e) { continue; }
+      if (!list) continue;
+      for (const r of list) { if (r.type !== CSSRule.FONT_FACE_RULE) continue; const fam = r.style.getPropertyValue('font-family').replace(/["']/g, '').trim(); if (!families.has(fam)) continue; const key = fam + '|' + r.style.getPropertyValue('font-weight') + '|' + r.style.getPropertyValue('font-style') + '|' + r.style.getPropertyValue('src'); if (seen.has(key)) continue; seen.add(key); rules.push([r, fam]); }
+    }
     let css = '';
-    try {
-      const sheet = [...document.styleSheets].find((s) => /fontpack\.css/.test(s.href || '')); if (!sheet) return '';
-      for (const r of sheet.cssRules) {
-        if (r.type !== CSSRule.FONT_FACE_RULE) continue; const fam = r.style.getPropertyValue('font-family').replace(/["']/g, '').trim(); if (!families.has(fam)) continue;
-        const m = /url\(["']?([^"')]+)["']?\)/.exec(r.style.getPropertyValue('src')); if (!m) continue;
-        const buf = await (await fetch(new URL(m[1], r.parentStyleSheet.href).href)).arrayBuffer();
-        css += `@font-face{font-family:'${fam}';font-style:${r.style.getPropertyValue('font-style') || 'normal'};font-weight:${r.style.getPropertyValue('font-weight') || 400};src:url(data:font/woff2;base64,${b64(buf)}) format('woff2');unicode-range:${r.style.getPropertyValue('unicode-range')};}`;
-      }
-    } catch (e) { }
+    for (const [r, fam] of rules) {
+      try {
+        const src = r.style.getPropertyValue('src'), m = /url\(["']?([^"')]+)["']?\)/.exec(src); if (!m) continue;
+        const fmt = /format\(["']?([^"')]+)["']?\)/.exec(src);
+        const buf = await (await fetch(new URL(m[1], r.parentStyleSheet && r.parentStyleSheet.href || document.baseURI).href)).arrayBuffer();
+        const kind = fmt ? fmt[1] : /\.woff2$/.test(m[1]) ? 'woff2' : /\.woff$/.test(m[1]) ? 'woff' : /\.otf$/.test(m[1]) ? 'opentype' : 'truetype';
+        css += `@font-face{font-family:'${fam}';font-style:${r.style.getPropertyValue('font-style') || 'normal'};font-weight:${r.style.getPropertyValue('font-weight') || 400};src:url(data:font/${kind};base64,${b64(buf)}) format('${kind}')${r.style.getPropertyValue('unicode-range') ? ';unicode-range:' + r.style.getPropertyValue('unicode-range') : ''};}`;
+      } catch (e) { }
+    }
     return css;
   };
-  /* board (or just some objects) to an SVG string. opts: pad, transparent, embedFonts */
+  /* board (or just some objects) to an SVG string. opts: pad, transparent, embedFonts, bounds (a fixed rectangle, used for slide frames) */
   WB.exportSvg = async (board, objs, opts) => {
     opts = opts || {}; objs = objs || board.objs;
     await Promise.all(objs.filter(o => o.t === 'image' && o.src).map(o => new Promise((r) => { if (WB.getImg(o.src)) return r(); const e = WB.imgCache[o.src]; if (!e) return r(); e.img.addEventListener('load', r); e.img.addEventListener('error', r); setTimeout(r, 3000); })));
-    const pad = opts.pad == null ? 30 : opts.pad, b = WB.objsBounds(objs);
+    const pad = opts.pad == null ? 30 : opts.pad, b = opts.bounds || WB.objsBounds(objs);
     let w = Math.ceil(b.x2 - b.x + 2 * pad), h = Math.ceil(b.y2 - b.y + 2 * pad), mm = null, copt = {}, PADU = pad;
     if (opts.widthMm) { /* paper figure: the drawing is scaled so the page is exactly widthMm wide; pad is then in mm */
       const cw = b.x2 - b.x, ch = b.y2 - b.y, pm = opts.padMm == null ? 1 : opts.padMm; w = cw / Math.max(0.2, 1 - 2 * pm / opts.widthMm); const mmU = opts.widthMm / w; PADU = pm / mmU; h = ch + 2 * PADU; mm = { w: opts.widthMm, h: h * mmU, u: mmU };

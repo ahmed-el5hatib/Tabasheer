@@ -363,7 +363,7 @@
     const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%, Ctrl + 3 zoom to selection'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Ruler on / off', 'Alt + R (mouse wheel over it rotates it)'], ['Lasso', 'Alt + Q'], ['Laser pointer', 'Alt + L'], ['Edit text', 'Double-click or Enter'], ['Group / Ungroup', 'Ctrl + G / Ctrl + Shift + G'], ['Tidy the ink / turn ink into a shape', 'Alt + B / Alt + Shift + B'], ['Nudge the selection', 'Arrow keys'], ['Pen presets / select / zoom without the toolbar', 'Alt + 1, 2, 3 (black, red, galaxy pen), Alt + S, Alt + + and Alt + -'], ['Find on the board', 'Ctrl + F (Enter for the next match, Esc to close)'], ['Presenter mode', 'Ctrl + Shift + P'], ['Slides while presenting', 'Page Up / Page Down, arrow keys, Enter'], ['Ink bar while presenting', 'I (or use the bar at the bottom)'], ['Spotlight, laser, zoom to a box while presenting', 'S / L / Z then drag a box (0 fits the board again)'], ['All slides while presenting', 'O (click a slide to jump to it, O or Esc closes the list); O also works in the F5 slideshow'], ['Blank the screen while presenting', 'B (a click, B or Esc brings the board back)']];
     infoModal('Help: keyboard shortcuts', h('table', null, rows.map(r => h('tr', null, h('td', null, r[0]), h('td', null, r[1])))));
   }
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.9 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.10 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -1218,7 +1218,15 @@
     addObjs([{ t: 'doc', x: 0, y: 0, w: 280, h: 200, name: f.name, text }]);
   }
   function download(name, blob) { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
-  async function exportPdf() { if (!S.board.objs.length) { toast('Nothing to export yet'); return; } try { const b = await WB.makePdf(S.board, S.board.name); download((S.board.name || 'whiteboard').replace(/[\\/:*?"<>|]/g, '_') + '.pdf', b); toast('Exported PDF'); } catch (e) { toast('Could not export the PDF'); } }
+  /* One helper for every PDF route: the desktop app prints the board's SVG, so text stays text and shapes stay paths; a browser
+     without that bridge falls back to the raster PDF. */
+  async function pdfFromObjs(objs, pad) {
+    if (window.nativeStore && window.nativeStore.exportPdf) {
+      try { const r = await WB.exportSvg(S.board, objs, { pad: pad == null ? 30 : pad, transparent: false }); const buf = await window.nativeStore.exportPdf(r.svg, r.w, r.h); return { blob: new Blob([buf], { type: 'application/pdf' }), vector: true }; } catch (e) { }
+    }
+    return { blob: await WB.makePdf(S.board, S.board.name), vector: false };
+  }
+  async function exportPdf() { if (!S.board.objs.length) { toast('Nothing to export yet'); return; } try { const r = await pdfFromObjs(S.board.objs, 30); download((S.board.name || 'whiteboard').replace(/[\\/:*?"<>|]/g, '_') + '.pdf', r.blob); toast(r.vector ? 'Exported PDF (text stays selectable)' : 'Exported PDF (raster, vector PDF needs the desktop app)'); } catch (e) { toast('Could not export the PDF'); } }
   function exportPng() { const c = WB.renderBoard(S.board, 4000, 4000, 30); c.toBlob((b) => { download((S.board.name || 'whiteboard').replace(/[\\/:*?"<>|]/g, '_') + '.png', b); toast('Exported image'); }, 'image/png'); }
   function saveBoardFile() { const b = JSON.stringify({ app: 'whiteboard-offline', version: 1, board: S.board }); download((S.board.name || 'whiteboard').replace(/[\\/:*?"<>|]/g, '_') + '.whiteboard.json', new Blob([b], { type: 'application/json' })); toast('Board file saved'); }
   async function openBoardFile(f) {
@@ -2200,15 +2208,26 @@
   }
   S.exportSlides = exportSlides;
   /* One file for the class: a page per slide frame, so the deck can be printed or sent round after the session. The PNG route downloads a file per frame, which is awkward to hand out. */
+  /* The handout a lecturer prints or posts after the session. The desktop app builds it from the frames' SVG, so the slides are
+     vector: text is selectable and searchable, and print stays sharp at any size. A browser without the bridge falls back to the
+     raster handout. */
   async function exportSlidesPdf() {
     const fr = S.board.frames || []; if (!fr.length) { toast('Add a slide frame first'); return; } closeMenu();
-    const base = (S.board.name || 'board').replace(/[^\w\u0600-\u06FF-]+/g, '_'), canv = [];
-    for (const f of fr) {
-      const objs = WB.visibleObjs(S.board).filter(o => { const b = WB.bbox(o); return b.x < f.x + f.w && b.x + b.w > f.x && b.y < f.y + f.h && b.y + b.h > f.y; });
-      canv.push(WB.renderObjs(S.board, objs, { pad: 0, scale: Math.min(3, 1600 / f.w), bounds: { x: f.x, y: f.y, x2: f.x + f.w, y2: f.y + f.h } }));
-    }
-    try { const blob = await WB.makePdfFromCanvases(canv, S.board.name + ' slides'); download(base + '_slides.pdf', blob); toast('Exported ' + canv.length + ' slide' + (canv.length > 1 ? 's' : '') + ' as one PDF'); }
-    catch (e) { toast('Could not build the slide PDF'); }
+    const base = (S.board.name || 'board').replace(/[^\w\u0600-\u06FF-]+/g, '_');
+    const objsIn = (f) => WB.visibleObjs(S.board).filter(o => { const b = WB.bbox(o); return b.x < f.x + f.w && b.x + b.w > f.x && b.y < f.y + f.h && b.y + b.h > f.y; });
+    const rectOf = (f) => ({ x: f.x, y: f.y, x2: f.x + f.w, y2: f.y + f.h });
+    try {
+      if (window.nativeStore && window.nativeStore.exportPdfPages) {
+        const pages = [];
+        for (const f of fr) { const r = await WB.exportSvg(S.board, objsIn(f), { pad: 0, transparent: false, bounds: rectOf(f) }); pages.push({ svg: r.svg, w: r.w, h: r.h }); }
+        const buf = await window.nativeStore.exportPdfPages(pages);
+        download(base + '_slides.pdf', new Blob([buf], { type: 'application/pdf' }));
+        toast('Exported ' + pages.length + ' slide' + (pages.length > 1 ? 's' : '') + ' as one PDF (text stays selectable)'); return;
+      }
+      const canv = fr.map(f => WB.renderObjs(S.board, objsIn(f), { pad: 0, scale: Math.min(3, 1600 / f.w), bounds: rectOf(f) }));
+      const blob = await WB.makePdfFromCanvases(canv, S.board.name + ' slides'); download(base + '_slides.pdf', blob);
+      toast('Exported ' + canv.length + ' slide' + (canv.length > 1 ? 's' : '') + ' as one PDF (raster, vector PDF needs the desktop app)');
+    } catch (e) { toast('Could not build the slide PDF'); }
   }
   S.exportSlidesPdf = exportSlidesPdf;
   function setSteps(mode) {

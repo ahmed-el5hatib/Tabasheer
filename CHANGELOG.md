@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.3.10 (19 Dec 2026)
+
+- Slides handout PDF is now vector in the desktop app: "Export slides as one PDF" builds each frame from the board's SVG instead of a picture of it, so text in the handout is selectable and searchable, and it stays sharp however far you zoom or however large you print it. Without the desktop bridge it still falls back to the raster handout.
+- Fix: "Export as PDF" from the toolbar menu produced a pixel picture of the board even in the desktop app, while the export dialog produced a real vector PDF. Both now take the same vector route.
+- Fix: Arabic text in SVG and PDF exports was pushed past the right edge of its box and could be cut off at the page edge, because the export mapped canvas right-alignment to the SVG end anchor, which in a right-to-left run is the left edge. Arabic titles now sit where the app draws them.
+- Fix: the bundled fonts (Dune Rise, Noto Sans Arabic UI, and the font pack families) are now embedded in SVG and PDF exports. Before, a title in Dune Rise or an Arabic line printed in a substituted system font, with different letter shapes and different line breaks from the board.
 
 - Fix: the README said "No licence is granted for this project's own code" while the repository ships an MIT LICENSE. It now states the MIT licence, what it lets a user or a redistributor do, what it does not cover (the third-party icons, fonts and libraries keep their own terms), and that the Microsoft names belong to Microsoft and the Tabasheer name and mark may not be used to pass off a fork.
 

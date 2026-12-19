@@ -49,7 +49,21 @@ ipcMain.handle('export:pdf', async (_e, svg, w, h) => {
   const file = path.join(os.tmpdir(), 'wb-export-' + Date.now() + '.html');
   fs.writeFileSync(file, '<!doctype html><meta charset="utf-8"><style>@page{margin:0}html,body{margin:0;background:transparent}svg{display:block}</style>' + svg);
   exportPdfUrl = pathToFileURL(file).href; const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
-  try { await win.loadURL(exportPdfUrl); return await win.webContents.printToPDF({ pageSize: { width: w / 96, height: h / 96 }, printBackground: true, margins: { marginType: 'none' } }); }
+  try { await win.loadURL(exportPdfUrl); await new Promise((r) => setTimeout(r, 250)); /* let the embedded faces decode before printing, or Chromium substitutes a system font */ return await win.webContents.printToPDF({ pageSize: { width: w / 96, height: h / 96 }, printBackground: true, margins: { marginType: 'none' } }); }
+  finally { win.destroy(); exportPdfUrl = null; try { fs.unlinkSync(file); } catch (e) { } }
+});
+/* Several pages at once, for the slide handout: one hidden window, one page per frame, each page the size of the first frame so the
+   whole deck prints the same shape. Text stays text here too. */
+ipcMain.handle('export:pdf-pages', async (_e, pages) => {
+  const fs = require('fs'), os = require('os'), { pathToFileURL } = require('url');
+  if (!Array.isArray(pages) || !pages.length || pages.length > 200) throw new Error('bad export');
+  for (const pg of pages) if (!pg || typeof pg.svg !== 'string' || pg.svg.length > 200e6 || !(pg.w > 0 && pg.h > 0 && pg.w < 20000 && pg.h < 20000)) throw new Error('bad export');
+  const w = pages[0].w, h = pages[0].h;
+  const body = pages.map((pg) => '<div class="pg">' + pg.svg.replace(/^<svg([^>]*)width="[^"]*"\s+height="[^"]*"/, '<svg$1width="' + w + '" height="' + h + '"') + '</div>').join('');
+  const file = path.join(os.tmpdir(), 'wb-export-' + Date.now() + '.html');
+  fs.writeFileSync(file, '<!doctype html><meta charset="utf-8"><style>@page{margin:0}html,body{margin:0;background:#fff}.pg{width:' + w + 'px;height:' + h + 'px;overflow:hidden;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}svg{display:block}</style>' + body);
+  exportPdfUrl = pathToFileURL(file).href; const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
+  try { await win.loadURL(exportPdfUrl); await new Promise((r) => setTimeout(r, 250)); return await win.webContents.printToPDF({ pageSize: { width: w / 96, height: h / 96 }, printBackground: true, margins: { marginType: 'none' }, preferCSSPageSize: false }); }
   finally { win.destroy(); exportPdfUrl = null; try { fs.unlinkSync(file); } catch (e) { } }
 });
 const texengine = require('./texengine');
