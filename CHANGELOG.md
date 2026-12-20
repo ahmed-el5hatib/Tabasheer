@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.3.15 (20 Dec 2026)
+## 1.3.16 (20 Dec 2026)
+
+- Save a copy for students: a board file the app can open again, so a class can carry on working on the board instead of only looking at pictures of it. The copy leaves your presenter notes out by default, the dialog says how many slides have notes, and the confirmation says which way it went: "Saved for students, with 2 presenter notes removed" or "Saved with your presenter notes included".
+- Fix: the include-notes option was deleting the notes anyway, so a copy made with the box ticked still had none. The exported file is now what the dialog says it is.
+
 
 - The presenter window shows how long the current slide has had, next to the slide counter, and the time each slide got is kept for the whole presentation. Leaving presenter mode reports the total and the slide that took the longest, so a session that ran away on one diagram is visible afterwards instead of a guess.
 - Fix: the last slide's time was lost when leaving presenter mode, because the clock was banked after presenter mode had already switched itself off.

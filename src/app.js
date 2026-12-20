@@ -363,7 +363,7 @@
     const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%, Ctrl + 3 zoom to selection'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Ruler on / off', 'Alt + R (mouse wheel over it rotates it)'], ['Lasso', 'Alt + Q'], ['Laser pointer', 'Alt + L'], ['Edit text', 'Double-click or Enter'], ['Group / Ungroup', 'Ctrl + G / Ctrl + Shift + G'], ['Tidy the ink / turn ink into a shape', 'Alt + B / Alt + Shift + B'], ['Nudge the selection', 'Arrow keys'], ['Pen presets / select / zoom without the toolbar', 'Alt + 1, 2, 3 (black, red, galaxy pen), Alt + S, Alt + + and Alt + -'], ['Find on the board', 'Ctrl + F (Enter for the next match, Esc to close)'], ['Presenter mode', 'Ctrl + Shift + P'], ['Slides while presenting', 'Page Up / Page Down, arrow keys, Enter'], ['Ink bar while presenting', 'I (or use the bar at the bottom)'], ['Spotlight, laser, zoom to a box while presenting', 'S / L / Z then drag a box (0 fits the board again)'], ['All slides while presenting', 'O (click a slide to jump to it, O or Esc closes the list); O also works in the F5 slideshow'], ['Blank the screen while presenting', 'B (a click, B or Esc brings the board back)']];
     infoModal('Help: keyboard shortcuts', h('table', null, rows.map(r => h('tr', null, h('td', null, r[0]), h('td', null, r[1])))));
   }
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.15 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.16 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -437,7 +437,7 @@
     ctx = canvas.getContext('2d');
     bindCanvas(); resize(); renderChrome();
   }
-  function exportMenu(anchor) { popMenu(anchor, [{ text: 'Export…', icon: IC.exportI, fn: () => exportDialog() }, { text: 'Export as image (PNG)', icon: IC.img, fn: exportPng }, { text: 'Export as PDF', icon: IC.exportI, fn: exportPdf }, { text: 'Save board as file…', icon: IC.save, fn: saveBoardFile }, { text: 'Open board file…', icon: IC.open, fn: () => $('#fileBoard').click() }], 'right'); }
+  function exportMenu(anchor) { popMenu(anchor, [{ text: 'Export…', icon: IC.exportI, fn: () => exportDialog() }, { text: 'Export as image (PNG)', icon: IC.img, fn: exportPng }, { text: 'Export as PDF', icon: IC.exportI, fn: exportPdf }, { text: 'Save board as file…', icon: IC.save, fn: saveBoardFile }, { text: 'Save a copy for students…', icon: IC.save, fn: shareBoardFile }, { text: 'Open board file…', icon: IC.open, fn: () => $('#fileBoard').click() }], 'right'); }
   /* Export dialog: PNG, JPG, SVG (real vector from the scene), PDF (vector through Electron, raster fallback). Scope: whole board or the selection. */
   /* Panel labels (a) (b) (c): put a bold label at the top-left of each selected object, or one at the view centre when nothing is selected */
   function panelLabels() {
@@ -1247,6 +1247,42 @@
   async function exportPdf() { if (!S.board.objs.length) { toast('Nothing to export yet'); return; } try { const r = await pdfFromObjs(S.board.objs, 30); download((S.board.name || 'whiteboard').replace(/[\\/:*?"<>|]/g, '_') + '.pdf', r.blob); toast(r.vector ? 'Exported PDF (text stays selectable)' : 'Exported PDF (raster, vector PDF needs the desktop app)'); } catch (e) { toast('Could not export the PDF'); } }
   function exportPng() { const c = WB.renderBoard(S.board, 4000, 4000, 30); c.toBlob((b) => { download((S.board.name || 'whiteboard').replace(/[\\/:*?"<>|]/g, '_') + '.png', b); toast('Exported image'); }, 'image/png'); }
   function saveBoardFile() { const b = JSON.stringify({ app: 'whiteboard-offline', version: 1, board: S.board }); download((S.board.name || 'whiteboard').replace(/[\\/:*?"<>|]/g, '_') + '.whiteboard.json', new Blob([b], { type: 'application/json' })); toast('Board file saved'); }
+  /* A board file for students. The working file keeps everything, but a copy that leaves the room should not carry the notes the
+     lecturer wrote for themselves, so the copy is made from a deep clone with the frame notes removed unless they are asked for.
+     Whatever happens is said out loud in the toast, because a copy that quietly kept the notes is the kind of mistake nobody
+     notices until it is in a shared folder. */
+  function shareBoardFile() {
+    const ar = document.documentElement.lang === 'ar';
+    const fr = (S.board.frames || []).filter(f => f.notes && f.notes.trim());
+    const inc = h('input', { type: 'checkbox', id: 'shNotes', checked: false });
+    const name = (S.board.name || 'whiteboard');
+    const noteLine = fr.length
+      ? h('div', { style: 'color:var(--text-2);font-size:12px;margin-top:6px' }, (ar ? 'على ' + fr.length + ' شريحة ملاحظات شخصية لك.' : fr.length === 1 ? 'One slide has notes you wrote for yourself.' : fr.length + ' slides have notes you wrote for yourself.'))
+      : h('div', { style: 'color:var(--text-2);font-size:12px;margin-top:6px' }, ar ? 'لا توجد ملاحظات على الشرائح.' : 'No slide notes on this board.');
+    const bg = h('div', { class: 'modal-bg' }, h('div', { class: 'modal', style: 'min-width:420px' },
+      h('h2', null, ar ? 'نسخة للطلاب' : 'A copy for students'),
+      h('div', { style: 'color:var(--text-2);font-size:13px;margin-bottom:10px' }, ar
+        ? 'ملف لوحة يفتح في التطبيق نفسه، وليس صورة. الصور تبقى كما هي عبر "تصدير".'
+        : 'A board file the app can open again, not a picture. For pictures, use Export.'),
+      h('label', { style: 'display:flex;align-items:center;gap:10px' }, inc, h('span', null, ar ? 'أرفق ملاحظات الشرائح' : 'Include my slide notes')),
+      noteLine,
+      h('div', { class: 'btns' },
+        h('button', { class: 'btn', onclick: () => bg.remove() }, ar ? 'إلغاء' : 'Cancel'), ' ',
+        h('button', { class: 'btn primary', id: 'shGo', onclick: () => {
+          const withNotes = inc.checked;
+          const copy = JSON.parse(JSON.stringify(S.board));
+          let removed = 0;
+          if (!withNotes) for (const f of (copy.frames || [])) if (f.notes) { removed++; delete f.notes; }
+          delete copy.edited;
+          download(name.replace(/[\\/:*?"<>|]/g, '_') + (withNotes ? '.whiteboard.json' : '-students.whiteboard.json'), new Blob([JSON.stringify({ app: 'whiteboard-offline', version: 1, board: copy })], { type: 'application/json' }));
+          bg.remove();
+          toast(withNotes
+            ? (ar ? 'حُفظت النسخة مع ملاحظاتك' : 'Saved with your presenter notes included')
+            : (removed ? (ar ? 'حُفظت للطلاب، وحُذفت ' + removed + ' من الملاحظات' : 'Saved for students, with ' + removed + ' presenter note' + (removed > 1 ? 's' : '') + ' removed') : (ar ? 'حُفظت للطلاب، ولا ملاحظات لحذفها' : 'Saved for students, no presenter notes to remove')));
+        } }, ar ? 'حفظ' : 'Save copy'))));
+    root.append(bg);
+  }
+  S.shareBoardFile = shareBoardFile;
   async function openBoardFile(f) {
     try { const d = JSON.parse(await readFile(f, 'text')); const b = WB.sanitizeBoard(d.board); b.id = WB.uid(); b.edited = Date.now(); S.data.boards[b.id] = b; S.data.order.unshift(b.id); await S.saveNow(); openBoard(b.id); toast('Board opened'); }
     catch (e) { toast('Could not open file: ' + e.message); }
