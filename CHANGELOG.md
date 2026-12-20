@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.3.13 (19 Dec 2026)
+## 1.3.14 (20 Dec 2026)
+
+- Notes on a slide: the frames panel has a notes button on every frame, and what you write there shows in the presenter window under the slide, never on the projected board. The notes are part of the board file, so they travel with it.
+- Presenter mode now starts on slide 1 instead of on "no slide", so the first Next press moves to slide 2 rather than appearing to do nothing while the second screen already showed slide 1.
+
 
 - Presenter view carries the whole deck: a list of every slide by frame name, one click (or the number keys) to jump straight to it, and the current slide marked in the list. Useful when a student asks to go back to the diagram from ten minutes ago.
 - The class timer shows in the presenter window too, counting down in step with the board's timer and turning red for the last minute, so the time check does not need a glance at the projected screen.

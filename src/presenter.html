@@ -27,6 +27,7 @@
   #empty { color: var(--dim); font-size: 15px; }
   #timer { font-size: 26px; font-variant-numeric: tabular-nums; }
   #timer.low { color: #ff8a80; }
+  #notes { font-size: 13px; line-height: 1.5; white-space: pre-wrap; max-height: 200px; overflow: auto; color: #e8eaed; }
   #list { display: flex; flex-direction: column; gap: 2px; }
   #list button { text-align: left; padding: 7px 10px; font-size: 13px; border: 0; background: transparent; color: var(--dim); border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #list button:hover { background: #24272b; color: var(--text); }
@@ -41,6 +42,7 @@
     <div class="card"><div class="lbl">Time</div><div id="clock">--:--</div><div id="elapsed">00:00</div></div>
     <div class="card"><div class="lbl">Slide</div><div id="count">– / –</div><div id="name"></div></div>
     <div class="card" id="timerCard" style="display:none"><div class="lbl">Class timer</div><div id="timer">--:--</div></div>
+    <div class="card" id="notesCard" style="display:none"><div class="lbl">Notes</div><div id="notes"></div></div>
     <div class="card" id="listCard" style="display:none;flex:1;min-height:0;display:flex;flex-direction:column">
       <div class="lbl">Slides</div>
       <div id="list" style="overflow:auto;min-height:0"></div>
@@ -95,6 +97,7 @@
       }
       [...document.querySelectorAll('#list button')].forEach((b, i) => b.classList.toggle('on', i === st.idx));
     }
+    if ('notes' in st) { const c = document.getElementById('notesCard'), n = document.getElementById('notes'); n.textContent = st.notes || ''; c.style.display = st.notes ? '' : 'none'; }
     if ('timerEnd' in st) timerEnd = st.timerEnd;
     paintTimer();
   }

@@ -363,7 +363,7 @@
     const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%, Ctrl + 3 zoom to selection'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Ruler on / off', 'Alt + R (mouse wheel over it rotates it)'], ['Lasso', 'Alt + Q'], ['Laser pointer', 'Alt + L'], ['Edit text', 'Double-click or Enter'], ['Group / Ungroup', 'Ctrl + G / Ctrl + Shift + G'], ['Tidy the ink / turn ink into a shape', 'Alt + B / Alt + Shift + B'], ['Nudge the selection', 'Arrow keys'], ['Pen presets / select / zoom without the toolbar', 'Alt + 1, 2, 3 (black, red, galaxy pen), Alt + S, Alt + + and Alt + -'], ['Find on the board', 'Ctrl + F (Enter for the next match, Esc to close)'], ['Presenter mode', 'Ctrl + Shift + P'], ['Slides while presenting', 'Page Up / Page Down, arrow keys, Enter'], ['Ink bar while presenting', 'I (or use the bar at the bottom)'], ['Spotlight, laser, zoom to a box while presenting', 'S / L / Z then drag a box (0 fits the board again)'], ['All slides while presenting', 'O (click a slide to jump to it, O or Esc closes the list); O also works in the F5 slideshow'], ['Blank the screen while presenting', 'B (a click, B or Esc brings the board back)']];
     infoModal('Help: keyboard shortcuts', h('table', null, rows.map(r => h('tr', null, h('td', null, r[0]), h('td', null, r[1])))));
   }
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.13 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.14 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -691,8 +691,25 @@
     unlock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 017-2.6"/>', 17, 17),
     up: svg('<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>', 15, 15),
     down: svg('<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>', 15, 15),
-    del: svg('<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>', 15, 15)
+    del: svg('<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>', 15, 15),
+    notes: svg('<path d="M6 3h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/>', 15, 15)
   };
+  /* What the lecturer means to say on this slide. It lives on the frame, so it travels with the board file, and it is only ever
+     shown in the presenter window, never on the projected board. */
+  function frameNotes(f, after) {
+    const ta = h('textarea', { id: 'frNotes', spellcheck: 'false', style: 'width:100%;height:190px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);font:14px/1.5 inherit;resize:vertical;user-select:text' });
+    ta.value = f.notes || '';
+    const bg = h('div', { class: 'modal-bg' }, h('div', { class: 'modal', style: 'min-width:440px' },
+      h('h2', null, 'Notes for ' + (f.name || 'this slide')),
+      h('div', { style: 'color:var(--text-2);font-size:12px;margin-bottom:8px' }, 'Shown in the presenter window only, never on the projected board.'),
+      ta,
+      h('div', { class: 'btns' },
+        h('button', { class: 'btn', onclick: () => bg.remove() }, 'Cancel'), ' ',
+        h('button', { class: 'btn', id: 'frNotesClear', onclick: () => { ta.value = ''; ta.focus(); } }, 'Clear'), ' ',
+        h('button', { class: 'btn primary', id: 'frNotesOk', onclick: () => { const v = ta.value.trim(); if (v) f.notes = v; else delete f.notes; touch(); bg.remove(); if (after) after(); } }, 'Save'))));
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') bg.remove(); e.stopPropagation(); });
+    root.append(bg); ta.focus();
+  }
   /* Layers list, top layer first. Click a row to make it the active layer (new objects land there), click its name to rename,
      the eye hides a layer and the padlock makes its objects unpickable. Reordering changes what is drawn on top. */
   function layersPanel() {
@@ -751,12 +768,13 @@
       if (!fr.length) list.append(h('div', { class: 'lpempty' }, 'No slide frames yet. Add one, then move the content inside its blue outline.'));
       for (let i = 0; i < fr.length; i++) {
         const f = fr[i];
-        const btn = (title, html, fn) => h('button', { class: 'lpb', title, 'aria-label': title, html, onclick: (e) => { e.stopPropagation(); fn(); } });
+        const btn = (title, html, fn, cls) => h('button', { class: 'lpb' + (cls ? ' ' + cls : ''), title, 'aria-label': title, html, onclick: (e) => { e.stopPropagation(); fn(); } });
         list.append(h('div', { class: 'lprow', 'data-frame': f.id, title: 'Go to ' + (f.name || 'this frame'), onclick: () => goTo(f) },
           h('span', { class: 'lpnum' }, String(i + 1)),
           h('span', { class: 'lpname', onclick: (e) => { e.stopPropagation(); dialog('Rename frame', f.name || '', (v) => { f.name = v || f.name; touch(); paint(); draw(); }); } }, f.name || 'Slide ' + (i + 1)),
           btn('Move up', LP_IC.up, () => { if (i > 0) { fr.splice(i, 1); fr.splice(i - 1, 0, f); touch(); paint(); draw(); } }),
           btn('Move down', LP_IC.down, () => { if (i < fr.length - 1) { fr.splice(i, 1); fr.splice(i + 1, 0, f); touch(); paint(); draw(); } }),
+          btn(f.notes ? 'Edit the notes for this slide' : 'Add notes for this slide', LP_IC.notes, () => frameNotes(f, () => { touch(); paint(); presenterPush(); }), f.notes ? 'on' : ''),
           btn('Delete this frame', LP_IC.del, () => { fr.splice(i, 1); touch(); paint(); draw(); })));
       }
       const steps = S.board.objs.filter(o => o.step).length;
@@ -2330,7 +2348,7 @@
     if (!fr.length) { window.nativeStore.presenterState({ cur: null, next: null, idx: -1, total: 0, name: '', names: [], timerEnd, startedAt: presenter.startedAt || Date.now() }); return; }
     const i = presenter.fi < 0 ? 0 : presenter.fi;
     if (!presenter.startedAt) presenter.startedAt = Date.now();
-    const base = { idx: i, total: fr.length, name: fr[i].name || ('Slide ' + (i + 1)), names: fr.map((f, k) => f.name || ('Slide ' + (k + 1))), timerEnd, startedAt: presenter.startedAt };
+    const base = { idx: i, total: fr.length, name: fr[i].name || ('Slide ' + (i + 1)), names: fr.map((f, k) => f.name || ('Slide ' + (k + 1))), notes: fr[i].notes || '', timerEnd, startedAt: presenter.startedAt };
     if (full === false) { try { window.nativeStore.presenterState(base); } catch (e) { } return; }
     try { window.nativeStore.presenterState(Object.assign(base, { cur: frameShot(fr[i]), next: i + 1 < fr.length ? frameShot(fr[i + 1]) : null })); } catch (e) { }
   }
@@ -2426,7 +2444,7 @@
   function presenterToggle(force) {
     const on = force === undefined ? !presenter.on : force; if (on === presenter.on) return; presenter.on = on;
     document.documentElement.classList.toggle('presenter', on);
-    if (on) { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { }); toast('Presenter mode: L laser, S spotlight, Z zoom to a box, 0 fit board, Page Up / Page Down for slides, O slide list, B blank the screen, I for the ink bar, Esc to leave'); setTool('select'); presenter.fi = -1; presenter.startedAt = Date.now(); presenterHudToggle(true); if (window.nativeStore && window.nativeStore.presenterOpen) window.nativeStore.presenterOpen().catch(() => { }); presenterPush(); clearInterval(presenter.beat); presenter.beat = setInterval(() => presenterPush(false), 2000); }
+    if (on) { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { }); toast('Presenter mode: L laser, S spotlight, Z zoom to a box, 0 fit board, Page Up / Page Down for slides, O slide list, B blank the screen, I for the ink bar, Esc to leave'); setTool('select'); /* the presenter window shows slide 1 as soon as it opens, so the deck's own position starts there too: otherwise the first Next press looks like it did nothing */ presenter.fi = presenterFrames().length ? 0 : -1; presenter.startedAt = Date.now(); presenterHudToggle(true); if (window.nativeStore && window.nativeStore.presenterOpen) window.nativeStore.presenterOpen().catch(() => { }); presenterPush(); clearInterval(presenter.beat); presenter.beat = setInterval(() => presenterPush(false), 2000); }
     else { clearInterval(presenter.beat); presenter.beat = null; if (window.nativeStore && window.nativeStore.presenterClose) window.nativeStore.presenterClose().catch(() => { }); presenter.startedAt = null; const pg = $('#presentGrid'); if (pg) pg.remove(); presenter.grid = null; const bv = $('#blankVeil'); if (bv) bv.remove(); presenterHudToggle(false); presenter.fi = -1; presenterSpot(false); if (presenter.zoomSel) { presenter.zoomSel.remove(); presenter.zoomSel = null; } if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); }
     renderChrome();
   }
