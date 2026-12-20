@@ -40,7 +40,7 @@
   <div id="side">
     <div class="card"><div class="lbl">Next</div><div id="nextBox"></div></div>
     <div class="card"><div class="lbl">Time</div><div id="clock">--:--</div><div id="elapsed">00:00</div></div>
-    <div class="card"><div class="lbl">Slide</div><div id="count">– / –</div><div id="name"></div></div>
+    <div class="card"><div class="lbl">Slide</div><div id="count">– / –</div><div id="name"></div><div id="onSlide" style="font-size:13px;color:#9aa0a6;margin-top:4px"></div></div>
     <div class="card" id="timerCard" style="display:none"><div class="lbl">Class timer</div><div id="timer">--:--</div></div>
     <div class="card" id="notesCard" style="display:none"><div class="lbl">Notes</div><div id="notes"></div></div>
     <div class="card" id="listCard" style="display:none;flex:1;min-height:0;display:flex;flex-direction:column">
@@ -81,6 +81,7 @@
     }
     if (st.total != null) count.textContent = st.idx >= 0 ? (st.idx + 1) + ' / ' + st.total : '– / ' + st.total;
     if (st.name != null) name.textContent = st.name || '';
+    if (st.onSlide != null) { const s0 = Math.floor(st.onSlide / 1000); document.getElementById('onSlide').textContent = 'on this slide ' + two(Math.floor(s0 / 60)) + ':' + two(s0 % 60); }
     if (st.names) {
       const key = st.names.join('|');
       if (key !== listBuilt) {

@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.3.14 (20 Dec 2026)
+## 1.3.15 (20 Dec 2026)
+
+- The presenter window shows how long the current slide has had, next to the slide counter, and the time each slide got is kept for the whole presentation. Leaving presenter mode reports the total and the slide that took the longest, so a session that ran away on one diagram is visible afterwards instead of a guess.
+- Fix: the last slide's time was lost when leaving presenter mode, because the clock was banked after presenter mode had already switched itself off.
+
 
 - Notes on a slide: the frames panel has a notes button on every frame, and what you write there shows in the presenter window under the slide, never on the projected board. The notes are part of the board file, so they travel with it.
 - Presenter mode now starts on slide 1 instead of on "no slide", so the first Next press moves to slide 2 rather than appearing to do nothing while the second screen already showed slide 1.
