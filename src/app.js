@@ -363,7 +363,7 @@
     const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%, Ctrl + 3 zoom to selection'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Ruler on / off', 'Alt + R (mouse wheel over it rotates it)'], ['Lasso', 'Alt + Q'], ['Laser pointer', 'Alt + L'], ['Edit text', 'Double-click or Enter'], ['Group / Ungroup', 'Ctrl + G / Ctrl + Shift + G'], ['Tidy the ink / turn ink into a shape', 'Alt + B / Alt + Shift + B'], ['Nudge the selection', 'Arrow keys'], ['Pen presets / select / zoom without the toolbar', 'Alt + 1, 2, 3 (black, red, galaxy pen), Alt + S, Alt + + and Alt + -'], ['Find on the board', 'Ctrl + F (Enter for the next match, Esc to close)'], ['Presenter mode', 'Ctrl + Shift + P'], ['Slides while presenting', 'Page Up / Page Down, arrow keys, Enter'], ['Ink bar while presenting', 'I (or use the bar at the bottom)'], ['Spotlight, laser, zoom to a box while presenting', 'S / L / Z then drag a box (0 fits the board again)'], ['All slides while presenting', 'O (click a slide to jump to it, O or Esc closes the list); O also works in the F5 slideshow'], ['Blank the screen while presenting', 'B (a click, B or Esc brings the board back)']];
     infoModal('Help: keyboard shortcuts', h('table', null, rows.map(r => h('tr', null, h('td', null, r[0]), h('td', null, r[1])))));
   }
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.16 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.17 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -437,7 +437,7 @@
     ctx = canvas.getContext('2d');
     bindCanvas(); resize(); renderChrome();
   }
-  function exportMenu(anchor) { popMenu(anchor, [{ text: 'Export…', icon: IC.exportI, fn: () => exportDialog() }, { text: 'Export as image (PNG)', icon: IC.img, fn: exportPng }, { text: 'Export as PDF', icon: IC.exportI, fn: exportPdf }, { text: 'Save board as file…', icon: IC.save, fn: saveBoardFile }, { text: 'Save a copy for students…', icon: IC.save, fn: shareBoardFile }, { text: 'Open board file…', icon: IC.open, fn: () => $('#fileBoard').click() }], 'right'); }
+  function exportMenu(anchor) { popMenu(anchor, [{ text: 'Export…', icon: IC.exportI, fn: () => exportDialog() }, { text: 'Export as image (PNG)', icon: IC.img, fn: exportPng }, { text: 'Export as PDF', icon: IC.exportI, fn: exportPdf }, { text: 'Save board as file…', icon: IC.save, fn: saveBoardFile }, { text: 'Save a copy for students…', icon: IC.save, fn: shareBoardFile }, { text: 'Collect a student\'s copy…', icon: IC.open, fn: collectStudentCopy }, { text: 'Open board file…', icon: IC.open, fn: () => $('#fileBoard').click() }], 'right'); }
   /* Export dialog: PNG, JPG, SVG (real vector from the scene), PDF (vector through Electron, raster fallback). Scope: whole board or the selection. */
   /* Panel labels (a) (b) (c): put a bold label at the top-left of each selected object, or one at the view centre when nothing is selected */
   function panelLabels() {
@@ -1254,6 +1254,11 @@
   function shareBoardFile() {
     const ar = document.documentElement.lang === 'ar';
     const fr = (S.board.frames || []).filter(f => f.notes && f.notes.trim());
+    /* a hidden layer is content the class never saw: answers kept back, a diagram revealed later. It must not ride along in a copy
+       that leaves the room, so those objects are dropped without asking, and the dialog says so before the copy is made. */
+    const hidden = (S.board.layers || []).filter(l => l.visible === false);
+    const hidIds = new Set(hidden.map(l => l.id));
+    const hidObjs = (S.board.objs || []).filter(o => hidIds.has(o.layer)).length;
     const inc = h('input', { type: 'checkbox', id: 'shNotes', checked: false });
     const name = (S.board.name || 'whiteboard');
     const noteLine = fr.length
@@ -1266,23 +1271,66 @@
         : 'A board file the app can open again, not a picture. For pictures, use Export.'),
       h('label', { style: 'display:flex;align-items:center;gap:10px' }, inc, h('span', null, ar ? 'أرفق ملاحظات الشرائح' : 'Include my slide notes')),
       noteLine,
+      hidden.length ? h('div', { style: 'color:var(--text-2);font-size:12px;margin-top:4px' }, ar
+        ? (hidden.length === 1 ? 'طبقة مخفية واحدة' : hidden.length + ' طبقات مخفية') + ' (' + hidObjs + ' عنصر) لن تُضمَّن.'
+        : (hidden.length === 1 ? 'One hidden layer' : hidden.length + ' hidden layers') + ' (' + hidObjs + ' object' + (hidObjs === 1 ? '' : 's') + ') will be left out.') : null,
       h('div', { class: 'btns' },
         h('button', { class: 'btn', onclick: () => bg.remove() }, ar ? 'إلغاء' : 'Cancel'), ' ',
         h('button', { class: 'btn primary', id: 'shGo', onclick: () => {
           const withNotes = inc.checked;
           const copy = JSON.parse(JSON.stringify(S.board));
-          let removed = 0;
+          let removed = 0, dropped = 0;
           if (!withNotes) for (const f of (copy.frames || [])) if (f.notes) { removed++; delete f.notes; }
+          if (hidden.length) {
+            const gone = new Set(hidden.map(l => l.id));
+            const keep = (copy.objs || []).filter(o => !gone.has(o.layer));
+            dropped = (copy.objs || []).length - keep.length; copy.objs = keep;
+            copy.layers = (copy.layers || []).filter(l => !gone.has(l.id));
+            if (!copy.layers.length) copy.layers = [{ id: WB.uid(), name: 'Layer 1', visible: true, locked: false }];
+            if (!copy.layers.some(l => l.id === copy.activeLayer)) copy.activeLayer = copy.layers[copy.layers.length - 1].id;
+          }
           delete copy.edited;
           download(name.replace(/[\\/:*?"<>|]/g, '_') + (withNotes ? '.whiteboard.json' : '-students.whiteboard.json'), new Blob([JSON.stringify({ app: 'whiteboard-offline', version: 1, board: copy })], { type: 'application/json' }));
           bg.remove();
-          toast(withNotes
-            ? (ar ? 'حُفظت النسخة مع ملاحظاتك' : 'Saved with your presenter notes included')
-            : (removed ? (ar ? 'حُفظت للطلاب، وحُذفت ' + removed + ' من الملاحظات' : 'Saved for students, with ' + removed + ' presenter note' + (removed > 1 ? 's' : '') + ' removed') : (ar ? 'حُفظت للطلاب، ولا ملاحظات لحذفها' : 'Saved for students, no presenter notes to remove')));
+          const bits = [];
+          if (withNotes) bits.push(ar ? 'مع ملاحظاتك' : 'with your presenter notes included');
+          else bits.push(removed ? (ar ? 'وحُذفت ' + removed + ' من الملاحظات' : removed + ' presenter note' + (removed > 1 ? 's' : '') + ' removed') : (ar ? 'ولا ملاحظات لحذفها' : 'no presenter notes to remove'));
+          if (dropped) bits.push(ar ? 'و' + dropped + ' عنصر من طبقات مخفية لم يُضمَّن' : dropped + ' hidden-layer object' + (dropped === 1 ? '' : 's') + ' left out');
+          toast((ar ? 'حُفظت للطلاب، ' : 'Saved for students, ') + bits.join(', '));
         } }, ar ? 'حفظ' : 'Save copy'))));
     root.append(bg);
   }
   S.shareBoardFile = shareBoardFile;
+  /* The other half of the student copy: take a copy that came back and put its work on the board it came from, as its own layer, so
+     nothing of the original is overwritten and the class's additions can be shown or hidden like any other layer. Objects keep the
+     place they were drawn in, because the copy shares the original's coordinates; ids are renewed so a copy opened twice does not
+     collide with itself. */
+  function collectStudentCopy() {
+    const ar = document.documentElement.lang === 'ar';
+    const inp = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none' });
+    inp.addEventListener('change', async () => {
+      const f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
+      try {
+        const d = JSON.parse(await readFile(f, 'text'));
+        const b = d && d.board ? WB.sanitizeBoard(d.board) : null;
+        const objs = (b && b.objs) || [];
+        if (!objs.length) { toast(ar ? 'هذه النسخة لا تحتوي على عناصر' : 'That copy has no objects on it'); return; }
+        const base = (f.name || 'a student').replace(/\.(whiteboard\.)?json$/i, '').replace(/[-_]+/g, ' ').trim() || (ar ? 'طالب' : 'a student');
+        const L = WB.ensureLayers(S.board);
+        const layer = { id: WB.uid(), name: (ar ? 'من ' : 'From ') + base.slice(0, 60), visible: true, locked: false };
+        L.layers.push(layer);
+        const idm = {};
+        const copy = JSON.parse(JSON.stringify(objs));
+        for (const o of copy) { const nid = WB.uid(); if (o.id) idm[o.id] = nid; o.id = nid; o.layer = layer.id; }
+        for (const o of copy) { if (o.a1 && idm[o.a1]) o.a1 = idm[o.a1]; if (o.a2 && idm[o.a2]) o.a2 = idm[o.a2]; }
+        L.objs.push(...copy);
+        S.sel = []; commit(); renderChrome(); draw();
+        toast((ar ? 'أُضيف ' : 'Added ') + copy.length + (ar ? ' عنصر في طبقة ' : ' object' + (copy.length === 1 ? '' : 's') + ' on the layer ') + '"' + layer.name + '"');
+      } catch (e) { toast(ar ? 'تعذر قراءة الملف: ' + e.message : 'Could not read that file: ' + e.message); }
+    });
+    root.append(inp); inp.click();
+  }
+  S.collectStudentCopy = collectStudentCopy;
   async function openBoardFile(f) {
     try { const d = JSON.parse(await readFile(f, 'text')); const b = WB.sanitizeBoard(d.board); b.id = WB.uid(); b.edited = Date.now(); S.data.boards[b.id] = b; S.data.order.unshift(b.id); await S.saveNow(); openBoard(b.id); toast('Board opened'); }
     catch (e) { toast('Could not open file: ' + e.message); }

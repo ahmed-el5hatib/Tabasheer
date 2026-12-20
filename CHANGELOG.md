@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.3.16 (20 Dec 2026)
+## 1.3.17 (20 Dec 2026)
+
+- Collect a student's copy: pick a board file that came back and its objects are added to the board it came from, on their own layer named after the file ("From Amira"), with the positions they were drawn at. Nothing of the original is overwritten, and the class's additions can be hidden or shown like any other layer.
+- A copy for students now leaves hidden layers out as well as the presenter notes. A hidden layer is content the class never saw (answers held back, a diagram revealed later), so it should not ride along in a file that leaves the room; the dialog says how many objects will be left out before you save, and the confirmation repeats it.
+
 
 - Save a copy for students: a board file the app can open again, so a class can carry on working on the board instead of only looking at pictures of it. The copy leaves your presenter notes out by default, the dialog says how many slides have notes, and the confirmation says which way it went: "Saved for students, with 2 presenter notes removed" or "Saved with your presenter notes included".
 - Fix: the include-notes option was deleting the notes anyway, so a copy made with the box ticked still had none. The exported file is now what the dialog says it is.
