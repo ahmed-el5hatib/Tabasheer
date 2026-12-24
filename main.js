@@ -170,6 +170,14 @@ ipcMain.handle('backup:list', () => {
    the restored file. So the window is reloaded from disk immediately, and saves are refused for a few seconds while that happens;
    without the guard the restore looked successful and then quietly undid itself. */
 let restoreGuardUntil = 0;
+/* A backup on demand, for the moment before something risky (a big delete, a reorganisation of a deck) rather than waiting for the
+   next hourly one. rollingBackup refuses to make two inside its gap, so the gap is passed as zero here. */
+ipcMain.handle('backup:now', () => {
+  const f = storeFile();
+  if (!fs.existsSync(f)) throw new Error('There is nothing saved yet');
+  try { require('./backup').rollingBackup(f, Date.now(), { gapMs: 0 }); } catch (e) { throw new Error('Could not write a backup'); }
+  return true;
+});
 ipcMain.handle('backup:restore', (_e, name) => {
   if (!/^boards-\d+\.json$/.test(String(name || ''))) throw new Error('That is not a backup file');
   const src = path.join(app.getPath('userData'), 'backups', name), dst = storeFile();

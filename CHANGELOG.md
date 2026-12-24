@@ -1,6 +1,9 @@
 # Changelog
 
-## 1.3.19 (24 Dec 2026)
+## 1.3.20 (24 Dec 2026)
+
+- "Back up now" in the restore dialog, for the moment before something risky (a big delete, a reshuffle of a deck) instead of waiting for the next hourly backup. It writes a backup straight away and reopens the list with the new one at the top.
+
 
 - Collecting the same student's copy a second time updates its layer instead of stacking a second copy of it, so a corrected file replaces what the student sent before and the board does not end up with two versions of the same answer. If you would rather keep both, cancel the question and the copy is added as its own layer ("From Amira (2)").
 

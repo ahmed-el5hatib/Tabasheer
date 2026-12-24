@@ -391,11 +391,16 @@
       h('h2', null, ar ? 'استرجاع من نسخة احتياطية' : 'Restore from a backup'),
       h('div', { style: 'color:var(--text-2);font-size:12px' }, ar ? 'نسخة تُكتب كل ساعة أثناء العمل، ويُحتفظ بأحدث 24.' : 'One backup is written every hour while you work; the newest 24 are kept.'),
       rows,
-      h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: () => bg.remove() }, ar ? 'إغلاق' : 'Close'))));
+      h('div', { class: 'btns' },
+        h('button', { class: 'btn', id: 'bkNow', onclick: async () => {
+          try { await window.nativeStore.backupNow(); bg.remove(); toast(ar ? 'تم أخذ نسخة' : 'Backup taken'); backupModal(); }
+          catch (e) { toast((ar ? 'تعذر أخذ نسخة: ' : 'Could not take a backup: ') + (e && e.message || e)); }
+        } }, ar ? 'خذ نسخة الآن' : 'Back up now'), ' ',
+        h('button', { class: 'btn', onclick: () => bg.remove() }, ar ? 'إغلاق' : 'Close'))));
     root.append(bg);
   }
   S.backupModal = backupModal;
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.19 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.20 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
