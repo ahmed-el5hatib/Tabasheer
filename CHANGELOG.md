@@ -1,6 +1,9 @@
 # Changelog
 
-## 1.3.18 (24 Dec 2026)
+## 1.3.19 (24 Dec 2026)
+
+- Collecting the same student's copy a second time updates its layer instead of stacking a second copy of it, so a corrected file replaces what the student sent before and the board does not end up with two versions of the same answer. If you would rather keep both, cancel the question and the copy is added as its own layer ("From Amira (2)").
+
 
 - Restore from a backup: the gear menu lists the hourly backups the app already keeps, with the date and time, how many boards are in each and the name of the first one. Pick one and the boards come back; the file you had is kept aside first, so a restore can itself be undone by hand. Until now the only way back was copying a file over boards.json with the app closed, which is no help to someone who has just lost a morning's board.
 - Fix: a restore was undone a moment later by the app's own autosave, because the running window still held the old boards in memory and wrote them straight back over the restored file. The window now reloads from disk immediately and saves are refused for a few seconds while it does, so what you restored is what stays.

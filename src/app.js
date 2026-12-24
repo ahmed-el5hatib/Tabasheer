@@ -395,7 +395,7 @@
     root.append(bg);
   }
   S.backupModal = backupModal;
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.18 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.19 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -1349,15 +1349,31 @@
         if (!objs.length) { toast(ar ? 'هذه النسخة لا تحتوي على عناصر' : 'That copy has no objects on it'); return; }
         const base = (f.name || 'a student').replace(/\.(whiteboard\.)?json$/i, '').replace(/[-_]+/g, ' ').trim() || (ar ? 'طالب' : 'a student');
         const L = WB.ensureLayers(S.board);
-        const layer = { id: WB.uid(), name: (ar ? 'من ' : 'From ') + base.slice(0, 60), visible: true, locked: false };
-        L.layers.push(layer);
+        /* the same file collected twice should update its layer, not stack a second copy of it: a student who sends a corrected
+           copy would otherwise appear twice on the board and the lecturer has to work out which is which */
+        const wanted = (ar ? 'من ' : 'From ') + base.slice(0, 60);
+        const existing = L.layers.find(l => l.name === wanted);
+        let layer, replaced = 0;
+        if (existing) {
+          const ok = confirm((ar ? 'توجد طبقة من هذا الملف بالفعل (' + wanted + '). استبدال محتواها؟' : 'A layer from this file is already here ("' + wanted + '"). Replace what it holds?')
+            + '\n' + (ar ? 'إلغاء يضيف نسخة أخرى بدلًا من ذلك.' : 'Cancel adds another copy instead.'));
+          if (ok) { replaced = L.objs.filter(o => o.layer === existing.id).length; L.objs = L.objs.filter(o => o.layer !== existing.id); layer = existing; }
+        }
+        if (!layer) {
+          let name = wanted, n = 2;
+          while (L.layers.some(l => l.name === name)) name = wanted + ' (' + (n++) + ')';
+          layer = { id: WB.uid(), name, visible: true, locked: false };
+          L.layers.push(layer);
+        }
         const idm = {};
         const copy = JSON.parse(JSON.stringify(objs));
         for (const o of copy) { const nid = WB.uid(); if (o.id) idm[o.id] = nid; o.id = nid; o.layer = layer.id; }
         for (const o of copy) { if (o.a1 && idm[o.a1]) o.a1 = idm[o.a1]; if (o.a2 && idm[o.a2]) o.a2 = idm[o.a2]; }
         L.objs.push(...copy);
         S.sel = []; commit(); renderChrome(); draw();
-        toast((ar ? 'أُضيف ' : 'Added ') + copy.length + (ar ? ' عنصر في طبقة ' : ' object' + (copy.length === 1 ? '' : 's') + ' on the layer ') + '"' + layer.name + '"');
+        toast(replaced
+          ? (ar ? 'حُدّثت طبقة ' : 'Updated the layer ') + '"' + layer.name + '" (' + copy.length + (ar ? ' عنصر بدل ' : ' object' + (copy.length === 1 ? '' : 's') + ' replacing ') + replaced + ')'
+          : (ar ? 'أُضيف ' : 'Added ') + copy.length + (ar ? ' عنصر في طبقة ' : ' object' + (copy.length === 1 ? '' : 's') + ' on the layer ') + '"' + layer.name + '"');
       } catch (e) { toast(ar ? 'تعذر قراءة الملف: ' + e.message : 'Could not read that file: ' + e.message); }
     });
     root.append(inp); inp.click();
