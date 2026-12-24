@@ -197,6 +197,7 @@
     else a.push('-');
     a.push({ text: 'Presenter mode (Ctrl+Shift+P)', icon: IC.present, fn: () => presenterToggle(true) });
     a.push({ text: 'Language: ' + WB_I18N.name(WB_I18N.other()) + ' / اللغة', icon: IC.info, fn: () => { S.data.settings.lang = WB_I18N.other(); WB_I18N.set(S.data.settings.lang); S.saveNow(); } });
+    if (window.nativeStore && window.nativeStore.backups) a.push({ text: 'Restore from a backup…', icon: M['Restore from a backup'] || IC.save, fn: () => backupModal() });
     if (editor) a.push({ text: rec.r ? 'Stop recording and save' : 'Record board and microphone', icon: IC.present, fn: recordToggle });
     a.push(...themeItems(), '-');
     a.push({ text: 'Help', icon: M['Help'] || IC.help, fn: helpModal });
@@ -363,7 +364,38 @@
     const rows = [['Pen / Black pen', 'Alt + W'], ['Single arrow ink', 'Alt + A'], ['Double arrow ink', 'Alt + Shift + A'], ['Highlighter', 'Alt + H'], ['Eraser', 'Alt + X'], ['Straight line', 'Hold Shift while inking'], ['Select / pointer', 'V or Esc'], ['Pan tool', 'H'], ['Undo / Redo', 'Ctrl + Z / Ctrl + Y'], ['Delete selection', 'Delete'], ['Duplicate', 'Ctrl + D'], ['Copy / Paste', 'Ctrl + C / Ctrl + V'], ['Select all', 'Ctrl + A'], ['Bring to front / send to back', 'Ctrl + ] / Ctrl + ['], ['Zoom', 'Mouse wheel, Ctrl + / Ctrl −, Ctrl + 1 fit to board, Ctrl + 2 100%, Ctrl + 3 zoom to selection'], ['Present the slides', 'F5'], ['Pan', 'Drag canvas, middle button, Ctrl + arrows'], ['Ruler on / off', 'Alt + R (mouse wheel over it rotates it)'], ['Lasso', 'Alt + Q'], ['Laser pointer', 'Alt + L'], ['Edit text', 'Double-click or Enter'], ['Group / Ungroup', 'Ctrl + G / Ctrl + Shift + G'], ['Tidy the ink / turn ink into a shape', 'Alt + B / Alt + Shift + B'], ['Nudge the selection', 'Arrow keys'], ['Pen presets / select / zoom without the toolbar', 'Alt + 1, 2, 3 (black, red, galaxy pen), Alt + S, Alt + + and Alt + -'], ['Find on the board', 'Ctrl + F (Enter for the next match, Esc to close)'], ['Presenter mode', 'Ctrl + Shift + P'], ['Slides while presenting', 'Page Up / Page Down, arrow keys, Enter'], ['Ink bar while presenting', 'I (or use the bar at the bottom)'], ['Spotlight, laser, zoom to a box while presenting', 'S / L / Z then drag a box (0 fits the board again)'], ['All slides while presenting', 'O (click a slide to jump to it, O or Esc closes the list); O also works in the F5 slideshow'], ['Blank the screen while presenting', 'B (a click, B or Esc brings the board back)']];
     infoModal('Help: keyboard shortcuts', h('table', null, rows.map(r => h('tr', null, h('td', null, r[0]), h('td', null, r[1])))));
   }
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.17 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  /* One backup an hour is written while the boards file is saved, so there is usually something to go back to after a bad delete,
+     a crash, or a board that was edited by mistake. Until now the only way back was to copy a file over boards.json with the app
+     closed; this lists what exists, says what is in each one, and puts it back. */
+  async function backupModal() {
+    const ar = document.documentElement.lang === 'ar';
+    if (!(window.nativeStore && window.nativeStore.backups)) { toast(ar ? 'النسخ الاحتياطية متاحة في تطبيق سطح المكتب فقط' : 'Backups are only available in the desktop app'); return; }
+    const list = await window.nativeStore.backups();
+    const when = (ms) => { const d = new Date(ms); return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); };
+    const rows = h('div', { style: 'display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto;margin:10px 0' });
+    if (!list.length) rows.append(h('div', { style: 'color:var(--text-2);font-size:13px' }, ar ? 'لا توجد نسخ احتياطية بعد. يُكتب نسخة كل ساعة أثناء العمل.' : 'No backups yet. One is written every hour while you work.'));
+    for (const b of list) {
+      rows.append(h('button', { class: 'btn', style: 'display:flex;justify-content:space-between;gap:12px;text-align:left', onclick: async () => {
+        const ok = confirm((ar ? 'استرجاع نسخة ' : 'Restore the backup from ') + when(b.at) + '?\n' + (ar ? 'اللوحة الحالية تُحفظ جانبًا قبل الاسترجاع.' : 'Your current boards are kept aside before the restore.'));
+        if (!ok) return;
+        try {
+          await window.nativeStore.restoreBackup(b.name);
+          bg.remove();
+          toast(ar ? 'تم الاسترجاع، تُعاد اللوحات' : 'Restored. The boards are reloading');
+        } catch (e) { toast((ar ? 'تعذر الاسترجاع: ' : 'Could not restore: ') + (e && e.message || e)); }
+      } },
+        h('span', null, when(b.at)),
+        h('span', { style: 'color:var(--text-2);font-size:12px' }, b.boards < 0 ? (ar ? 'ملف تالف' : 'unreadable') : (b.boards + (ar ? ' لوحة' : ' board' + (b.boards === 1 ? '' : 's'))) + (b.title ? ' · ' + b.title : ''))));
+    }
+    const bg = h('div', { class: 'modal-bg' }, h('div', { class: 'modal', style: 'min-width:460px' },
+      h('h2', null, ar ? 'استرجاع من نسخة احتياطية' : 'Restore from a backup'),
+      h('div', { style: 'color:var(--text-2);font-size:12px' }, ar ? 'نسخة تُكتب كل ساعة أثناء العمل، ويُحتفظ بأحدث 24.' : 'One backup is written every hour while you work; the newest 24 are kept.'),
+      rows,
+      h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: () => bg.remove() }, ar ? 'إغلاق' : 'Close'))));
+    root.append(bg);
+  }
+  S.backupModal = backupModal;
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.18 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;

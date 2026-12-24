@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.3.17 (20 Dec 2026)
+## 1.3.18 (24 Dec 2026)
+
+- Restore from a backup: the gear menu lists the hourly backups the app already keeps, with the date and time, how many boards are in each and the name of the first one. Pick one and the boards come back; the file you had is kept aside first, so a restore can itself be undone by hand. Until now the only way back was copying a file over boards.json with the app closed, which is no help to someone who has just lost a morning's board.
+- Fix: a restore was undone a moment later by the app's own autosave, because the running window still held the old boards in memory and wrote them straight back over the restored file. The window now reloads from disk immediately and saves are refused for a few seconds while it does, so what you restored is what stays.
+
 
 - Collect a student's copy: pick a board file that came back and its objects are added to the board it came from, on their own layer named after the file ("From Amira"), with the positions they were drawn at. Nothing of the original is overwritten, and the class's additions can be hidden or shown like any other layer.
 - A copy for students now leaves hidden layers out as well as the presenter notes. A hidden layer is content the class never saw (answers held back, a diagram revealed later), so it should not ride along in a file that leaves the room; the dialog says how many objects will be left out before you save, and the confirmation repeats it.

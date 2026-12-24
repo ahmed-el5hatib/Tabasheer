@@ -4,6 +4,8 @@ contextBridge.exposeInMainWorld('nativeStore', {
   save: (text) => ipcRenderer.invoke('store:save', text),
   exportPdf: (svg, w, h) => ipcRenderer.invoke('export:pdf', svg, w, h),
   exportPdfPages: (pages, opts) => ipcRenderer.invoke('export:pdf-pages', pages, opts || {}),
+  backups: () => ipcRenderer.invoke('backup:list'),
+  restoreBackup: (name) => ipcRenderer.invoke('backup:restore', name),
   presenterOpen: () => ipcRenderer.invoke('presenter:open'),
   presenterClose: () => ipcRenderer.invoke('presenter:close'),
   presenterState: (st) => ipcRenderer.send('presenter:state', st),

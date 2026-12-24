@@ -135,6 +135,7 @@ ipcMain.handle('store:load', () => {
   }
 });
 ipcMain.handle('store:save', (_e, text) => {
+  if (Date.now() < restoreGuardUntil) return false; /* a restore just happened: the old window must not write its copy back */
   if (typeof text !== 'string' || text.length > 500 * 1024 * 1024) throw new Error('Refusing to save: invalid or oversized data');
   const f = storeFile();
   const tmp = f + '.tmp';
@@ -143,6 +144,42 @@ ipcMain.handle('store:save', (_e, text) => {
   try { if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak'); } catch (e) { }
   try { require('./backup').rollingBackup(f, Date.now()); } catch (e) { }
   fs.renameSync(tmp, f);
+  return true;
+});
+
+/* Backups are written once an hour while saving (see backup.js), but until now restoring one meant copying a file over boards.json
+   with the app closed, which is no use to someone who has just lost a morning's board. These two handlers let the app show what it
+   has and put one back; the current file is kept aside first, so a restore can itself be undone. */
+ipcMain.handle('backup:list', () => {
+  const dir = path.join(app.getPath('userData'), 'backups');
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((n) => /^boards-\d+\.json$/.test(n)).sort().reverse(); } catch (e) { return []; }
+  const out = [];
+  for (const n of names.slice(0, 40)) {
+    const p = path.join(dir, n);
+    try {
+      const st = fs.statSync(p);
+      let boards = 0, title = '';
+      try { const d = JSON.parse(fs.readFileSync(p, 'utf8')); boards = Object.keys(d.boards || {}).length; const first = (d.order || [])[0]; title = (first && d.boards[first] && d.boards[first].name) || ''; } catch (e) { boards = -1; }
+      out.push({ name: n, at: Number(n.slice(7, -5)) || st.mtimeMs, size: st.size, boards, title });
+    } catch (e) { }
+  }
+  return out;
+});
+/* After a restore the running window still holds the old boards in memory, and its own autosave would write them straight back over
+   the restored file. So the window is reloaded from disk immediately, and saves are refused for a few seconds while that happens;
+   without the guard the restore looked successful and then quietly undid itself. */
+let restoreGuardUntil = 0;
+ipcMain.handle('backup:restore', (_e, name) => {
+  if (!/^boards-\d+\.json$/.test(String(name || ''))) throw new Error('That is not a backup file');
+  const src = path.join(app.getPath('userData'), 'backups', name), dst = storeFile();
+  const txt = fs.readFileSync(src, 'utf8');
+  JSON.parse(txt); /* a corrupt backup must not replace a good board file */
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  try { if (fs.existsSync(dst)) fs.copyFileSync(dst, dst + '.before-restore-' + Date.now()); } catch (e) { }
+  fs.writeFileSync(dst, txt);
+  restoreGuardUntil = Date.now() + 6000;
+  if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.reload();
   return true;
 });
 
