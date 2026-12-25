@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('nativeStore', {
   backups: () => ipcRenderer.invoke('backup:list'),
   backupNow: () => ipcRenderer.invoke('backup:now'),
   backupBoards: (name) => ipcRenderer.invoke('backup:boards', name),
+  backupRead: (name) => ipcRenderer.invoke('backup:read', name),
   restoreBackupBoard: (name, id) => ipcRenderer.invoke('backup:restore-board', name, id),
   restoreBackup: (name) => ipcRenderer.invoke('backup:restore', name),
   presenterOpen: () => ipcRenderer.invoke('presenter:open'),

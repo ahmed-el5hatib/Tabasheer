@@ -400,6 +400,14 @@
             try { await window.nativeStore.restoreBackup(b.name); bg2.remove(); bg.remove(); toast(ar ? 'تم الاسترجاع، تُعاد اللوحات' : 'Restored. The boards are reloading'); }
             catch (e) { toast((ar ? 'تعذر الاسترجاع: ' : 'Could not restore: ') + (e && e.message || e)); }
           } }, ar ? 'استرجاع الكل' : 'Restore everything'), ' ',
+          h('button', { class: 'btn', id: 'bkSave', onclick: async () => {
+            try {
+              const txt = await window.nativeStore.backupRead(b.name);
+              const d = new Date(b.at), stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
+              download('boards-backup-' + stamp + '.json', new Blob([txt], { type: 'application/json' }));
+              toast(ar ? 'حُفظت نسخة من الملف' : 'Saved a copy of that backup');
+            } catch (e) { toast((ar ? 'تعذر الحفظ: ' : 'Could not save it: ') + (e && e.message || e)); }
+          } }, ar ? 'حفظ نسخة' : 'Save a copy'), ' ',
           h('button', { class: 'btn', onclick: () => bg2.remove() }, ar ? 'رجوع' : 'Back'))));
       root.append(bg2);
     };
@@ -421,7 +429,7 @@
     root.append(bg);
   }
   S.backupModal = backupModal;
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.21 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.22 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;

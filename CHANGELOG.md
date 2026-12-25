@@ -1,6 +1,9 @@
 # Changelog
 
-## 1.3.21 (25 Dec 2026)
+## 1.3.22 (25 Dec 2026)
+
+- "Save a copy" in a backup: the whole backup can be written out as a file, named with its date and time, for a USB stick, another machine, or a folder that gets backed up itself. The backups live in the app's own folder, which is not much use to anyone who has never had to find it.
+
 
 - Restore a single board from a backup. Choosing a backup now opens it: every board inside is listed with its object count, and one can come back on its own as a new copy, leaving the boards you have been working on since untouched. Before this, the only choice was the whole file, so recovering one deleted board also threw away everything done after that backup. "Restore everything" is still there for the case where the whole file is what you want.
 

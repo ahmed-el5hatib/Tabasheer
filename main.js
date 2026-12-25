@@ -181,6 +181,13 @@ ipcMain.handle('backup:now', () => {
 /* One board out of a backup, for the common case: a board was deleted by mistake, but the other boards have been worked on since
    that backup, so restoring the whole file would throw that work away. The board comes back as a copy with a fresh id, next to the
    current boards, rather than replacing anything. */
+/* The whole backup as text, so it can be saved somewhere else: a USB stick, another machine, a folder that gets backed up. */
+ipcMain.handle('backup:read', (_e, name) => {
+  if (!/^boards-\d+\.json$/.test(String(name || ''))) throw new Error('That is not a backup file');
+  const txt = fs.readFileSync(path.join(app.getPath('userData'), 'backups', name), 'utf8');
+  JSON.parse(txt);
+  return txt;
+});
 ipcMain.handle('backup:boards', (_e, name) => {
   if (!/^boards-\d+\.json$/.test(String(name || ''))) throw new Error('That is not a backup file');
   const p = path.join(app.getPath('userData'), 'backups', name);
