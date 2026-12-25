@@ -178,6 +178,39 @@ ipcMain.handle('backup:now', () => {
   try { require('./backup').rollingBackup(f, Date.now(), { gapMs: 0 }); } catch (e) { throw new Error('Could not write a backup'); }
   return true;
 });
+/* One board out of a backup, for the common case: a board was deleted by mistake, but the other boards have been worked on since
+   that backup, so restoring the whole file would throw that work away. The board comes back as a copy with a fresh id, next to the
+   current boards, rather than replacing anything. */
+ipcMain.handle('backup:boards', (_e, name) => {
+  if (!/^boards-\d+\.json$/.test(String(name || ''))) throw new Error('That is not a backup file');
+  const p = path.join(app.getPath('userData'), 'backups', name);
+  const d = JSON.parse(fs.readFileSync(p, 'utf8'));
+  return (d.order || Object.keys(d.boards || {})).map((id) => {
+    const b = (d.boards || {})[id] || {};
+    return { id, name: b.name || 'Untitled', objs: (b.objs || []).length, edited: b.edited || 0 };
+  });
+});
+ipcMain.handle('backup:restore-board', (_e, name, id) => {
+  if (!/^boards-\d+\.json$/.test(String(name || ''))) throw new Error('That is not a backup file');
+  const src = path.join(app.getPath('userData'), 'backups', name), dst = storeFile();
+  const d = JSON.parse(fs.readFileSync(src, 'utf8'));
+  const board = d.boards && d.boards[id];
+  if (!board) throw new Error('That board is not in this backup');
+  let cur = { boards: {}, order: [] };
+  try { cur = JSON.parse(fs.readFileSync(dst, 'utf8')); } catch (e) { }
+  if (!cur.boards) cur.boards = {};
+  if (!Array.isArray(cur.order)) cur.order = Object.keys(cur.boards);
+  const nid = 'restored-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+  const copy = JSON.parse(JSON.stringify(board));
+  copy.id = nid; copy.edited = Date.now();
+  cur.boards[nid] = copy; cur.order.unshift(nid);
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  try { if (fs.existsSync(dst)) fs.copyFileSync(dst, dst + '.before-restore-' + Date.now()); } catch (e) { }
+  fs.writeFileSync(dst, JSON.stringify(cur));
+  restoreGuardUntil = Date.now() + 6000;
+  if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.reload();
+  return true;
+});
 ipcMain.handle('backup:restore', (_e, name) => {
   if (!/^boards-\d+\.json$/.test(String(name || ''))) throw new Error('That is not a backup file');
   const src = path.join(app.getPath('userData'), 'backups', name), dst = storeFile();

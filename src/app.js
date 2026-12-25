@@ -374,16 +374,37 @@
     const when = (ms) => { const d = new Date(ms); return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); };
     const rows = h('div', { style: 'display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto;margin:10px 0' });
     if (!list.length) rows.append(h('div', { style: 'color:var(--text-2);font-size:13px' }, ar ? 'لا توجد نسخ احتياطية بعد. يُكتب نسخة كل ساعة أثناء العمل.' : 'No backups yet. One is written every hour while you work.'));
+    /* Step two: what is inside that backup. Restoring the whole file is offered, but the common case is one board deleted by
+       mistake while the others have moved on, so each board can come back on its own without touching the rest. */
+    const openBackup = async (b) => {
+      let inside = [];
+      try { inside = await window.nativeStore.backupBoards(b.name); } catch (e) { toast((ar ? 'تعذر قراءة النسخة: ' : 'Could not read that backup: ') + (e && e.message || e)); return; }
+      const list2 = h('div', { style: 'display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto;margin:10px 0' });
+      for (const it of inside) {
+        list2.append(h('button', { class: 'btn', style: 'display:flex;justify-content:space-between;gap:12px;text-align:left', onclick: async () => {
+          try {
+            await window.nativeStore.restoreBackupBoard(b.name, it.id);
+            bg2.remove();
+            toast((ar ? 'أُعيدت اللوحة ' : 'Brought back ') + '"' + it.name + '"' + (ar ? ' كنسخة جديدة' : ' as a new board'));
+          } catch (e) { toast((ar ? 'تعذر الاسترجاع: ' : 'Could not restore that board: ') + (e && e.message || e)); }
+        } }, h('span', null, it.name), h('span', { style: 'color:var(--text-2);font-size:12px' }, it.objs + (ar ? ' عنصر' : ' object' + (it.objs === 1 ? '' : 's')))));
+      }
+      const bg2 = h('div', { class: 'modal-bg' }, h('div', { class: 'modal', style: 'min-width:460px' },
+        h('h2', null, (ar ? 'نسخة ' : 'Backup from ') + when(b.at)),
+        h('div', { style: 'color:var(--text-2);font-size:12px' }, ar ? 'اختر لوحة لإعادتها كنسخة جديدة، أو استرجع الملف كله.' : 'Pick one board to bring back as a new copy, or restore the whole file.'),
+        list2,
+        h('div', { class: 'btns' },
+          h('button', { class: 'btn', onclick: async () => {
+            const ok = confirm((ar ? 'استرجاع الملف كله من ' : 'Restore the whole backup from ') + when(b.at) + '?\n' + (ar ? 'اللوحات الحالية تُحفظ جانبًا قبل الاسترجاع.' : 'Your current boards are kept aside first.'));
+            if (!ok) return;
+            try { await window.nativeStore.restoreBackup(b.name); bg2.remove(); bg.remove(); toast(ar ? 'تم الاسترجاع، تُعاد اللوحات' : 'Restored. The boards are reloading'); }
+            catch (e) { toast((ar ? 'تعذر الاسترجاع: ' : 'Could not restore: ') + (e && e.message || e)); }
+          } }, ar ? 'استرجاع الكل' : 'Restore everything'), ' ',
+          h('button', { class: 'btn', onclick: () => bg2.remove() }, ar ? 'رجوع' : 'Back'))));
+      root.append(bg2);
+    };
     for (const b of list) {
-      rows.append(h('button', { class: 'btn', style: 'display:flex;justify-content:space-between;gap:12px;text-align:left', onclick: async () => {
-        const ok = confirm((ar ? 'استرجاع نسخة ' : 'Restore the backup from ') + when(b.at) + '?\n' + (ar ? 'اللوحة الحالية تُحفظ جانبًا قبل الاسترجاع.' : 'Your current boards are kept aside before the restore.'));
-        if (!ok) return;
-        try {
-          await window.nativeStore.restoreBackup(b.name);
-          bg.remove();
-          toast(ar ? 'تم الاسترجاع، تُعاد اللوحات' : 'Restored. The boards are reloading');
-        } catch (e) { toast((ar ? 'تعذر الاسترجاع: ' : 'Could not restore: ') + (e && e.message || e)); }
-      } },
+      rows.append(h('button', { class: 'btn', style: 'display:flex;justify-content:space-between;gap:12px;text-align:left', onclick: () => openBackup(b) },
         h('span', null, when(b.at)),
         h('span', { style: 'color:var(--text-2);font-size:12px' }, b.boards < 0 ? (ar ? 'ملف تالف' : 'unreadable') : (b.boards + (ar ? ' لوحة' : ' board' + (b.boards === 1 ? '' : 's'))) + (b.title ? ' · ' + b.title : ''))));
     }
@@ -400,7 +421,7 @@
     root.append(bg);
   }
   S.backupModal = backupModal;
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.20 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.21 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;

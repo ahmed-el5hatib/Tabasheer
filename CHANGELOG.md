@@ -1,6 +1,9 @@
 # Changelog
 
-## 1.3.20 (24 Dec 2026)
+## 1.3.21 (25 Dec 2026)
+
+- Restore a single board from a backup. Choosing a backup now opens it: every board inside is listed with its object count, and one can come back on its own as a new copy, leaving the boards you have been working on since untouched. Before this, the only choice was the whole file, so recovering one deleted board also threw away everything done after that backup. "Restore everything" is still there for the case where the whole file is what you want.
+
 
 - "Back up now" in the restore dialog, for the moment before something risky (a big delete, a reshuffle of a deck) instead of waiting for the next hourly backup. It writes a backup straight away and reopens the list with the new one at the top.
 

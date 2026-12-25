@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('nativeStore', {
   exportPdfPages: (pages, opts) => ipcRenderer.invoke('export:pdf-pages', pages, opts || {}),
   backups: () => ipcRenderer.invoke('backup:list'),
   backupNow: () => ipcRenderer.invoke('backup:now'),
+  backupBoards: (name) => ipcRenderer.invoke('backup:boards', name),
+  restoreBackupBoard: (name, id) => ipcRenderer.invoke('backup:restore-board', name, id),
   restoreBackup: (name) => ipcRenderer.invoke('backup:restore', name),
   presenterOpen: () => ipcRenderer.invoke('presenter:open'),
   presenterClose: () => ipcRenderer.invoke('presenter:close'),
