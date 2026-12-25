@@ -1,6 +1,9 @@
 # Changelog
 
-## 1.3.22 (25 Dec 2026)
+## 1.3.23 (25 Dec 2026)
+
+- Deleting a swimlane now deletes what is inside it. A lane is a row, and a row deleted with its boxes left floating where the lane used to be is not what anyone meant. It asks first and says how many objects will go with it ("Delete the lane together with the 2 objects inside it?"), and one undo brings the whole lot back. A lane with nothing inside it is deleted without a question.
+
 
 - "Save a copy" in a backup: the whole backup can be written out as a file, named with its date and time, for a USB stick, another machine, or a folder that gets backed up itself. The backups live in the app's own folder, which is not much use to anyone who has never had to find it.
 
