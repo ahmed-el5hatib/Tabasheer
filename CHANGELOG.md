@@ -1,6 +1,9 @@
 # Changelog
 
-## 1.3.23 (25 Dec 2026)
+## 1.3.24 (25 Dec 2026)
+
+- Fix: a damaged boards file was recovered from silently. The app fell back to the last good copy, said nothing, and a lecturer could spend a morning adding to what was really an older file. It now says so once at start: either that the last good copy was opened, or that there was no good copy to fall back on, with the damaged file kept beside the original either way.
+
 
 - Deleting a swimlane now deletes what is inside it. A lane is a row, and a row deleted with its boxes left floating where the lane used to be is not what anyone meant. It asks first and says how many objects will go with it ("Delete the lane together with the 2 objects inside it?"), and one undo brings the whole lot back. A lane with nothing inside it is deleted without a question.
 

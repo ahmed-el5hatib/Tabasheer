@@ -125,15 +125,21 @@ ipcMain.handle('update:info', () => ({ version: app.getVersion(), repo: updateCf
 
 const storeFile = () => path.join(app.getPath('userData'), 'boards.json');
 
+/* A corrupt boards file used to be recovered from silently: the app fell back to the last good copy and said nothing, so a lecturer
+   could spend a morning adding to a board that was really an older file. The recovery still happens, but the window is told what
+   happened so it can say so once, at start. */
+let loadWarning = '';
 ipcMain.handle('store:load', () => {
+  loadWarning = '';
   let txt;
   try { txt = fs.readFileSync(storeFile(), 'utf8'); } catch (e) { return null; }
   try { JSON.parse(txt); return txt; } catch (e) {
-    // corrupt file: keep it for recovery, try the last good backup
-    try { fs.copyFileSync(storeFile(), storeFile() + '.corrupt-' + Date.now()); } catch (e2) { }
-    try { const bak = fs.readFileSync(storeFile() + '.bak', 'utf8'); JSON.parse(bak); return bak; } catch (e3) { return null; }
+    const kept = storeFile() + '.corrupt-' + Date.now();
+    try { fs.copyFileSync(storeFile(), kept); } catch (e2) { }
+    try { const bak = fs.readFileSync(storeFile() + '.bak', 'utf8'); JSON.parse(bak); loadWarning = 'Your boards file could not be read, so the last good copy was opened instead. A copy of the damaged file was kept beside it.'; return bak; } catch (e3) { loadWarning = 'Your boards file could not be read and there was no good copy to fall back on. A copy of the damaged file was kept beside it.'; return null; }
   }
 });
+ipcMain.handle('store:load-warning', () => loadWarning);
 ipcMain.handle('store:save', (_e, text) => {
   if (Date.now() < restoreGuardUntil) return false; /* a restore just happened: the old window must not write its copy back */
   if (typeof text !== 'string' || text.length > 500 * 1024 * 1024) throw new Error('Refusing to save: invalid or oversized data');

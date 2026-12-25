@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('nativeStore', {
   load: () => ipcRenderer.invoke('store:load'),
+  loadWarning: () => ipcRenderer.invoke('store:load-warning'),
   save: (text) => ipcRenderer.invoke('store:save', text),
   exportPdf: (svg, w, h) => ipcRenderer.invoke('export:pdf', svg, w, h),
   exportPdfPages: (pages, opts) => ipcRenderer.invoke('export:pdf-pages', pages, opts || {}),

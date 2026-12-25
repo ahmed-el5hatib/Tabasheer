@@ -429,7 +429,7 @@
     root.append(bg);
   }
   S.backupModal = backupModal;
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.23 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.24 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -2747,6 +2747,8 @@
   (async function boot() {
     S.data = await WB.store.load(); applyTheme(S.data.settings.theme); WB_I18N.set(WB_I18N.initial(S.data.settings.lang)); if (document.fonts) document.fonts.addEventListener('loadingdone', () => draw()); S.enhance = S.data.settings.enhance !== false; S.collab = S.data.settings.collab !== false;
     showGallery(); S.ready = true; document.body.dataset.ready = '1';
+    /* say it out loud if the boards file had to be recovered, so an older board is never mistaken for the current one */
+    if (window.nativeStore && window.nativeStore.loadWarning) window.nativeStore.loadWarning().then((w) => { if (w) toast(w); }).catch(() => { });
     if (window.nativeStore && window.nativeStore.updateInfo) { window.nativeStore.updateInfo().then((i) => { S.appVersion = i.version; }).catch(() => { }); if (S.data.settings.autoUpdate !== false) setTimeout(() => updateFlow(false), 6000); }
   })();
 })();
