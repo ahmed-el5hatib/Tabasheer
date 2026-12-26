@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.25 (26 Dec 2026)
+
+- Fix: in a slideshow, pressing Right to reveal the next step on a slide also jumped the class to the following slide. The keyboard was handled twice, once by the slideshow and once by the presenter mode it starts, so a single press revealed the step and moved the camera at the same time. A step now reveals the step and stays on the slide.
+
+
+- The second screen now follows the slideshow. Driven from the board keyboard, the presenter window kept the first slide's picture and only its counter moved, so the lecturer's own screen disagreed with the projector. It now follows every step and every slide, and its Prev and Next buttons move the same deck position instead of a separate one.
+
+
+- The presenter window no longer shows objects that are still hidden by a reveal step. Its picture was drawn without the step filter, so the answer sat on the presenter's screen before the class had seen it. It now shows exactly what the class sees, and the next-slide preview still shows the whole slide.
+
+
 ## 1.3.24 (25 Dec 2026)
 
 - Fix: a damaged boards file was recovered from silently. The app fell back to the last good copy, said nothing, and a lecturer could spend a morning adding to what was really an older file. It now says so once at start: either that the last good copy was opened, or that there was no good copy to fall back on, with the damaged file kept beside the original either way.

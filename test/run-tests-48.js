@@ -31,7 +31,7 @@ const zBefore=await pg.evaluate(()=>WB.app.board.view.z);
 await pg.evaluate(()=>document.querySelectorAll('#framesPanel .lprow')[0].click());await sleep(300);
 const zoom=await pg.evaluate(()=>{const b=WB.app.board,S=document.getElementById('board');const c=WB_SLIDES.cameraFor(b.frames[0],S.clientWidth,S.clientHeight,0.04);return{z:b.view.z,want:c.z};});
 ok(Math.abs(zoom.z-zoom.want)<1e-6&&Math.abs(zoom.z-zBefore)>1e-9,'clicking a frame flies the view to it');
-await pg.evaluate(()=>{document.querySelectorAll('#framesPanel .lprow')[1].querySelectorAll('.lpb')[2].click();});await sleep(250);
+await pg.evaluate(()=>{const row=document.querySelectorAll('#framesPanel .lprow')[1];[...row.querySelectorAll('.lpb')].find(b=>/delete/i.test(b.title||'')).click();});await sleep(250);
 ok((await frames()).length===1,'the trash button deletes that frame');
 // reveal steps: one shape with step 1, badge drawn in #0f6cbd at its top-left corner
 await pg.evaluate(()=>{const S=WB.app;S.board.objs.push({id:'st1',t:'shape',kind:'rect',x:0,y:0,w:160,h:160,fill:'#99c9ef',stroke:'#0078d7',text:'',layer:S.board.layers[0].id,step:1});S.board.view={x:220,y:90,z:1};S.sel=[];S.render();S.framesPanel();});

@@ -429,7 +429,7 @@
     root.append(bg);
   }
   S.backupModal = backupModal;
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.24 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.25 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -1495,6 +1495,21 @@
   function draw() { if (!ctx || !S.board) return; if (raf) return; raf = requestAnimationFrame(() => { raf = 0; render(); }); }
   if (document.fonts && document.fonts.load) document.fonts.load('32px "Dune Rise"').then(() => { if (S.board) draw(); }).catch(() => { });
   S.render = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } render(); };
+  /* what a slideshow hides at a given step: an object past the step, the contents of a numbered stage not reached yet (so a stage
+     does not leave its boxes floating in a void), and a connector whose end is hidden. The board and the presenter window both
+     ask this, so the second screen shows exactly what the class sees and not the answer that is still to come. */
+  function revealHidden(reveal) {
+    const hidden = new Set();
+    const late = WB.layerOrder(S.board).filter(o => o.t === 'swimlane' && o.step > reveal);
+    for (const o of S.board.objs) {
+      if (o.step > reveal) { hidden.add(o.id); continue; }
+      if (!late.length || o.t === 'swimlane') continue;
+      const c = WB.bbox(o);
+      if (late.some(l => { const b = WB.bbox(l); return c.x + c.w / 2 >= b.x && c.x + c.w / 2 <= b.x + b.w && c.y + c.h / 2 >= b.y && c.y + c.h / 2 <= b.y + b.h; })) hidden.add(o.id);
+    }
+    for (const o of S.board.objs) if (o.t === 'shape' && WB.LINES.includes(o.kind) && ((o.a1 && hidden.has(o.a1)) || (o.a2 && hidden.has(o.a2)))) hidden.add(o.id);
+    return hidden;
+  }
   function render() {
     if (!S.board) return; /* a frame queued before the board was closed */
     WB.relink(S.board.objs);
@@ -1507,17 +1522,7 @@
     const pad = 48 / v.z, wx0 = -v.x / v.z - pad, wy0 = -v.y / v.z - pad, wx1 = (W - v.x) / v.z + pad, wy1 = (H - v.y) / v.z + pad;
     /* step-by-step reveal during a slideshow: an object past the current step is not drawn, a stage that has not been reached yet takes its
        contents with it (so a numbered stage does not leave its boxes floating in a void), and a connector goes with whichever end is hidden */
-    const hidden = new Set();
-    if (S.show) {
-      const late = WB.layerOrder(S.board).filter(o => o.t === 'swimlane' && o.step > S.show.reveal);
-      for (const o of S.board.objs) {
-        if (o.step > S.show.reveal) { hidden.add(o.id); continue; }
-        if (!late.length || o.t === 'swimlane') continue;
-        const c = WB.bbox(o);
-        if (late.some(l => { const b = WB.bbox(l); return c.x + c.w / 2 >= b.x && c.x + c.w / 2 <= b.x + b.w && c.y + c.h / 2 >= b.y && c.y + c.h / 2 <= b.y + b.h; })) hidden.add(o.id);
-      }
-      for (const o of S.board.objs) if (o.t === 'shape' && WB.LINES.includes(o.kind) && ((o.a1 && hidden.has(o.a1)) || (o.a2 && hidden.has(o.a2)))) hidden.add(o.id);
-    }
+    const hidden = S.show ? revealHidden(S.show.reveal) : new Set();
     /* in a show the slide frame is the edge of the slide: what sits outside it must not bleed into the picture */
     const slideFrame = S.show && S.board.frames && S.board.frames[S.show.i];
     if (slideFrame) { ctx.save(); ctx.beginPath(); ctx.rect(slideFrame.x, slideFrame.y, slideFrame.w, slideFrame.h); ctx.clip(); }
@@ -2384,11 +2389,20 @@
     const tag = h('div', { id: 'slideTag', style: 'position:absolute;right:14px;bottom:10px;z-index:45;background:rgba(0,0,0,.55);color:#fff;border-radius:12px;padding:2px 10px;font:13px sans-serif' }); const veil = h('div', { style: 'position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .22s;z-index:44' }); root.append(tag, veil);
     const cam = (i) => WB_SLIDES.cameraFor(fr[i], W, H, 0.04), upd = () => { tag.textContent = (sh.i + 1) + ' / ' + fr.length; };
     const set = (c) => { S.board.view.x = c.x; S.board.view.y = c.y; S.board.view.z = c.z; S.render(); };
+    /* the second screen has to follow the deck when the lecturer drives the slideshow from the board keyboard: the picture it
+       shows comes from the board model, so it can be pushed as soon as the slide changes, before the pan finishes */
+    const sync = () => { if (!presenter.on) return; if (presenter.fi !== sh.i) { presenterMark(); presenter.fi = sh.i; presenter.lastAt = Date.now(); } presenterCount(); presenterPush(); };
     const go = (n) => { n = Math.max(0, Math.min(fr.length - 1, n)); if (n === sh.i || sh.busy) return; const from = Object.assign({}, S.board.view), to = cam(n); sh.i = n; upd(); sh.busy = true;
       if (sh.mode === 'cut') { set(to); sh.busy = false; } else if (sh.mode === 'fade') { veil.style.opacity = 1; setTimeout(() => { set(to); veil.style.opacity = 0; sh.busy = false; }, 240); }
       else { const t0 = performance.now(), dur = 650, step = (t) => { const k = (t - t0) / dur; set(WB_SLIDES.lerpCam(from, to, k, W, H)); if (k < 1 && S.show) requestAnimationFrame(step); else { set(to); sh.busy = false; } }; requestAnimationFrame(step); } };
     const maxStep = (i) => { const f = fr[i]; let m = 0; for (const o of S.board.objs) if (o.step) { const b = WB.bbox(o); if (b.x < f.x + f.w && b.x + b.w > f.x && b.y < f.y + f.h && b.y + b.h > f.y) m = Math.max(m, o.step); } return m; };
-    sh.reveal = 0; const key = (e) => { if (!S.show) return; if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { if (!sh.busy && sh.reveal < maxStep(sh.i)) { sh.reveal++; S.render(); } else { const i0 = sh.i; go(sh.i + 1); if (sh.i !== i0) sh.reveal = 0; } e.preventDefault(); e.stopPropagation(); } else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { if (!sh.busy && sh.reveal > 0) { sh.reveal--; S.render(); } else { const i0 = sh.i; go(sh.i - 1); if (sh.i !== i0) sh.reveal = maxStep(sh.i); } e.preventDefault(); e.stopPropagation(); } else if (e.key === 'Escape') { if ($('#blankVeil')) { blankToggle(false); } else if ($('#presentGrid')) { presenterOverview(); } else end(); } else if (e.key.toLowerCase() === 'b') { blankToggle(); e.preventDefault(); e.stopPropagation(); } else if (e.key.toLowerCase() === 'o') { presenterOverview((i) => { sh.reveal = 0; go(i); }); e.preventDefault(); e.stopPropagation(); } };
+    sh.reveal = 0;
+    /* one step of the deck: reveal the next hidden object on this slide, or move on a slide when there is nothing left to reveal.
+       Both the board keyboard and the presenter window's buttons go through here, so the two windows can never disagree about
+       which slide the class is looking at. */
+    const stepTo = (dir) => { if (sh.busy) return; if (dir > 0) { if (sh.reveal < maxStep(sh.i)) { sh.reveal++; S.render(); sync(); } else { const i0 = sh.i; go(sh.i + 1); if (sh.i !== i0) { sh.reveal = 0; sync(); } } } else { if (sh.reveal > 0) { sh.reveal--; S.render(); sync(); } else { const i0 = sh.i; go(sh.i - 1); if (sh.i !== i0) { sh.reveal = maxStep(sh.i); sync(); } } } };
+    sh.step = stepTo; sh.jump = (i) => { sh.reveal = 0; go(i); sync(); };
+    const key = (e) => { if (!S.show) return; if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { stepTo(1); e.preventDefault(); e.stopPropagation(); } else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { stepTo(-1); e.preventDefault(); e.stopPropagation(); } else if (e.key === 'Escape') { if ($('#blankVeil')) { blankToggle(false); } else if ($('#presentGrid')) { presenterOverview(); } else end(); } else if (e.key.toLowerCase() === 'b') { blankToggle(); e.preventDefault(); e.stopPropagation(); } else if (e.key.toLowerCase() === 'o') { presenterOverview((i) => { sh.reveal = 0; go(i); sync(); }); e.preventDefault(); e.stopPropagation(); } };
     const end = () => { document.removeEventListener('keydown', key, true); const bv = $('#blankVeil'); if (bv) bv.remove(); tag.remove(); veil.remove(); S.show = null; Object.assign(S.board.view, home); S.render(); if (presenter.on) presenterToggle(false); };
     sh.end = end; sh.go = go;
     /* start where the board is looking, not always at slide 1: a lecturer who has just been working on slide 5 wants to present from there */
@@ -2532,8 +2546,9 @@
   }
   /* The second screen. The board window sends the presenter window two pictures (this slide, the next) and the counter, so the
      window itself never has to know how the board is drawn; commands come back as next / prev / blank. */
-  const frameShot = (f) => {
-    const objs = WB.visibleObjs(S.board).filter(o => { const b = WB.bbox(o); return b.x < f.x + f.w && b.x + b.w > f.x && b.y < f.y + f.h && b.y + b.h > f.y; });
+  const frameShot = (f, reveal) => {
+    const hidden = reveal == null ? null : revealHidden(reveal);
+    const objs = WB.visibleObjs(S.board).filter(o => { if (hidden && hidden.has(o.id)) return false; const b = WB.bbox(o); return b.x < f.x + f.w && b.x + b.w > f.x && b.y < f.y + f.h && b.y + b.h > f.y; });
     const c = WB.renderObjs(S.board, objs, { pad: 0, scale: Math.min(2, 1200 / f.w), bounds: { x: f.x, y: f.y, x2: f.x + f.w, y2: f.y + f.h } });
     return c.toDataURL('image/png');
   };
@@ -2549,13 +2564,14 @@
     const onSlide = (presenter.times && presenter.times[i] ? presenter.times[i] : 0) + (presenter.lastAt && presenter.fi === i ? Date.now() - presenter.lastAt : 0);
     const base = { idx: i, total: fr.length, name: fr[i].name || ('Slide ' + (i + 1)), names: fr.map((f, k) => f.name || ('Slide ' + (k + 1))), notes: fr[i].notes || '', onSlide, timerEnd, startedAt: presenter.startedAt };
     if (full === false) { try { window.nativeStore.presenterState(base); } catch (e) { } return; }
-    try { window.nativeStore.presenterState(Object.assign(base, { cur: frameShot(fr[i]), next: i + 1 < fr.length ? frameShot(fr[i + 1]) : null })); } catch (e) { }
+    try { window.nativeStore.presenterState(Object.assign(base, { cur: frameShot(fr[i], S.show ? S.show.reveal : null), next: i + 1 < fr.length ? frameShot(fr[i + 1]) : null })); } catch (e) { }
   }
   S.presenterPush = presenterPush; S.presenterTimesSummary = presenterTimesSummary;
   if (window.nativeStore && window.nativeStore.onPresenterCmd) window.nativeStore.onPresenterCmd((c) => {
     if (!presenter.on) return;
     /* the first press of Next from an untouched deck should land on slide 1, not on the frame after the one being shown */
-    if (c === 'next') presenterGo(presenter.fi < 0 ? 0 : presenter.fi + 1); else if (c === 'prev') presenterGo(presenter.fi < 0 ? 0 : presenter.fi - 1); else if (c === 'blank') blankToggle();
+    if (S.show && S.show.step) { if (c === 'next') S.show.step(1); else if (c === 'prev') S.show.step(-1); else if (c && c.c === 'goto') S.show.jump(c.i); else if (c === 'blank') blankToggle(); }
+    else if (c === 'next') presenterGo(presenter.fi < 0 ? 0 : presenter.fi + 1); else if (c === 'prev') presenterGo(presenter.fi < 0 ? 0 : presenter.fi - 1); else if (c === 'blank') blankToggle();
     else if (c && c.c === 'goto') presenterGo(c.i);
   });
   /* B blanks the screen to the class without leaving the presentation: talking with the slide hidden, then straight back to it. The
@@ -2661,10 +2677,10 @@
     else if (k === '0') { fitView(); e.preventDefault(); }
     else if (k === 'i') { presenterHudToggle(); e.preventDefault(); e.stopPropagation(); }
     else if (k === 'o') { if (!S.show) presenterOverview(); e.preventDefault(); e.stopPropagation(); }
-    else if (k === 'arrowright' || k === 'arrowdown' || k === 'pagedown' || k === 'enter' || k === 'n') { presenterGo(presenter.fi < 0 ? 0 : presenter.fi + 1); e.preventDefault(); e.stopPropagation(); }
-    else if (k === 'arrowleft' || k === 'arrowup' || k === 'pageup' || k === 'backspace' || k === 'p') { presenterGo(presenter.fi < 0 ? 0 : presenter.fi - 1); e.preventDefault(); e.stopPropagation(); }
-    else if (k === 'home') { presenterGo(0); e.preventDefault(); e.stopPropagation(); }
-    else if (k === 'end') { presenterGo(1e9); e.preventDefault(); e.stopPropagation(); }
+    else if (!S.show && (k === 'arrowright' || k === 'arrowdown' || k === 'pagedown' || k === 'enter' || k === 'n')) { presenterGo(presenter.fi < 0 ? 0 : presenter.fi + 1); e.preventDefault(); e.stopPropagation(); }
+    else if (!S.show && (k === 'arrowleft' || k === 'arrowup' || k === 'pageup' || k === 'backspace' || k === 'p')) { presenterGo(presenter.fi < 0 ? 0 : presenter.fi - 1); e.preventDefault(); e.stopPropagation(); }
+    else if (k === 'home' && !S.show) { presenterGo(0); e.preventDefault(); e.stopPropagation(); }
+    else if (k === 'end' && !S.show) { presenterGo(1e9); e.preventDefault(); e.stopPropagation(); }
   }, true);
   document.addEventListener('keydown', (e) => {
     if (!S.board || e.target.matches('input,textarea')) return;
