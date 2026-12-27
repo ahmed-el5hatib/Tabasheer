@@ -429,7 +429,7 @@
     root.append(bg);
   }
   S.backupModal = backupModal;
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.25 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.26 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -573,7 +573,7 @@
       S.exportPrefs = { fmt: f, scope: scope.value, dpi: +dpi.value, transparent: tr.checked, pad: +pad.value || 0, paper: paperSel.value, paperW: +pw.value || 88.9, paperUnit: pu.value, lw: lwSel.value, font: fontSel.value, gray: grayCb.checked, minF: minF.value }; bg.remove();
       const base = (S.board.name || 'whiteboard').replace(/[\\/:*?"<>|]/g, '_'), o = { paperMm: paperW(), pad: S.exportPrefs.pad, transparent: tr.checked && f !== 'jpg', scale: S.exportPrefs.dpi / 96, jpeg: f === 'jpg' };
       try {
-        if (f === 'png' || f === 'jpg') { if (o.paperMm) { const b0 = WB.objsBounds(objs), cw0 = b0.x2 - b0.x, W0 = cw0 / Math.max(.2, 1 - 2 / o.paperMm); o.pad = (W0 - cw0) / 2; o.scale = (o.paperMm / 25.4 * S.exportPrefs.dpi) / W0; } const c = WB.renderObjs(S.board, objs, o); c.toBlob((bl) => { download(base + '.' + f, bl); toast((ar ? 'تم التصدير ' : 'Exported ') + c.width + ' x ' + c.height); }, f === 'png' ? 'image/png' : 'image/jpeg', 0.93); }
+        if (f === 'png' || f === 'jpg') { if (o.paperMm) { const b0 = WB.objsBounds(objs), cw0 = b0.x2 - b0.x, W0 = cw0 / Math.max(.2, 1 - 2 / o.paperMm); o.pad = (W0 - cw0) / 2; o.scale = (o.paperMm / 25.4 * S.exportPrefs.dpi) / W0; } const c = WB.renderObjs(S.board, objs, o); if (grayCb.checked) greyCanvas(c); c.toBlob((bl) => { download(base + '.' + f, bl); toast((ar ? 'تم التصدير ' : 'Exported ') + c.width + ' x ' + c.height); }, f === 'png' ? 'image/png' : 'image/jpeg', 0.93); }
         else { const r = await WB.exportSvg(S.board, objs, { pad: o.pad, transparent: o.transparent, widthMm: o.paperMm || 0, padMm: 1, lwPt: +lwSel.value || 0, minPt: 0.25, font: fontSel.value, gray: grayCb.checked, minFontPt: +minF.value || 0 }); if (o.paperMm && r.minFontPt && r.minFontPt < 6) toast((ar ? 'أصغر نص ' : 'Smallest text ') + r.minFontPt.toFixed(1) + ' pt (IEEE asks for at least 8 pt)');
           if (f === 'svg') { download(base + '.svg', new Blob([r.svg], { type: 'image/svg+xml' })); toast(ar ? 'تم تصدير SVG' : 'Exported SVG'); }
           else if (window.nativeStore && window.nativeStore.exportPdf) { const buf = await window.nativeStore.exportPdf(r.svg, r.w, r.h); download(base + '.pdf', new Blob([buf], { type: 'application/pdf' })); toast(ar ? 'تم تصدير PDF متجهي' : 'Exported vector PDF'); }
@@ -1300,6 +1300,16 @@
     if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') return insertPdf(f);
     let text = ''; if (/^text\/|json|xml|csv|markdown/.test(f.type) || /\.(txt|md|csv|json|log|js|py|html|css)$/i.test(f.name)) text = (await readFile(f, 'text')).slice(0, 1500); else text = '(' + Math.round(f.size / 1024) + ' KB file, preview not available)';
     addObjs([{ t: 'doc', x: 0, y: 0, w: 280, h: 200, name: f.name, text }]);
+  }
+  /* Greyscale for the picture exports. The vector formats take a grey palette, but a PNG or JPG is already pixels by the time it
+     leaves, so the colour has to come out here; the box used to be offered for those two formats and quietly do nothing. Alpha is
+     left exactly as it was, so a transparent PNG stays transparent. */
+  function greyCanvas(c) {
+    const cx = c.getContext('2d'); let id;
+    try { id = cx.getImageData(0, 0, c.width, c.height); } catch (e) { return c; }
+    const d = id.data;
+    for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const l = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000 | 0; d[i] = d[i + 1] = d[i + 2] = l; }
+    cx.putImageData(id, 0, 0); return c;
   }
   function download(name, blob) { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
   /* One helper for every PDF route: the desktop app prints the board's SVG, so text stays text and shapes stay paths; a browser

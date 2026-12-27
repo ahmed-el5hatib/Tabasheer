@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.26 (27 Dec 2026)
+
+- Fix: the Greyscale box in the export dialog did nothing for PNG and JPG. It was offered for every format, but only the vector exports (SVG and PDF) ever read it, so a lecturer ticking it for a print handout got a full-colour picture and nothing said otherwise. Pictures are converted after they are drawn now, and a transparent PNG stays transparent.
+
+
 ## 1.3.25 (26 Dec 2026)
 
 - Fix: in a slideshow, pressing Right to reveal the next step on a slide also jumped the class to the following slide. The keyboard was handled twice, once by the slideshow and once by the presenter mode it starts, so a single press revealed the step and moved the camera at the same time. A step now reveals the step and stays on the slide.
