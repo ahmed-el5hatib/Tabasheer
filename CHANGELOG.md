@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.27 (28 Dec 2026)
+
+- Fix: with a figure width chosen, the export dialog offered settings the export then ignored. Padding did nothing, because the figure width already fixes how wide the picture is; font, line width and minimum text size only ever shaped the vector exports, so a PNG or JPG came out exactly the same whatever was chosen there. Those rows are greyed out for a picture now and the dialog says why, so nothing on the panel promises something the file will not have.
+
+
 ## 1.3.26 (27 Dec 2026)
 
 - Fix: the Greyscale box in the export dialog did nothing for PNG and JPG. It was offered for every format, but only the vector exports (SVG and PDF) ever read it, so a lecturer ticking it for a print handout got a full-colour picture and nothing said otherwise. Pictures are converted after they are drawn now, and a transparent PNG stays transparent.
