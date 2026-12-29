@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.28 (29 Dec 2026)
+
+- Fix: adding a word to a paragraph turned the paragraph into one long line. A text box that had shrunk to fit its text was treated as a single line for ever after, so the next edit stopped it wrapping and let it grow as wide as the whole sentence - a paragraph sitting in a 390 px box became a 1595 px line running off the slide and out of the picture. A box that is already wrapping keeps wrapping now, while a one-line label still grows as it is typed into.
+
+
+- The export dialog opens on the whole board every time. After drawing a shape, "selection only" is exactly the state a lecturer is already in, so that default was most likely to be wrong at the moment it mattered. The dropdown still offers the selection for when it is what is wanted.
+
+
 ## 1.3.27 (28 Dec 2026)
 
 - Fix: with a figure width chosen, the export dialog offered settings the export then ignored. Padding did nothing, because the figure width already fixes how wide the picture is; font, line width and minimum text size only ever shaped the vector exports, so a PNG or JPG came out exactly the same whatever was chosen there. Those rows are greyed out for a picture now and the dialog says why, so nothing on the panel promises something the file will not have.

@@ -429,7 +429,7 @@
     root.append(bg);
   }
   S.backupModal = backupModal;
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.27 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.28 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -551,7 +551,10 @@
   S.diagramTemplates = diagramTemplates;
   function exportDialog() {
     const ar = document.documentElement.lang === 'ar'; const hasSel = S.sel && S.sel.length > 0;
-    const st = Object.assign({ fmt: 'png', scope: hasSel ? 'sel' : 'all', dpi: 192, transparent: false, pad: 30, paper: '', paperW: 88.9, paperUnit: 'mm', lw: '', font: '', gray: false }, S.exportPrefs || {}); if (!hasSel) st.scope = 'all';
+    /* whole board every time: a lecturer exporting a slide means the slide, and after drawing a shape "selection only" is exactly the state
+       they are in, so a remembered or selection-based default is most likely to be wrong at the moment it matters. The dropdown still
+       offers the selection for the times it is what is wanted. */
+    const st = Object.assign({ fmt: 'png', dpi: 192, transparent: false, pad: 30, paper: '', paperW: 88.9, paperUnit: 'mm', lw: '', font: '', gray: false }, S.exportPrefs || {}); st.scope = 'all';
     const sel = (id, opts, val) => h('select', { id, style: 'height:34px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font:inherit;padding:0 8px' }, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === String(val) }, t)));
     const fmt = sel('xFmt', [['png', 'PNG'], ['jpg', 'JPG'], ['svg', 'SVG (vector)'], ['pdf', 'PDF (vector)']], st.fmt);
     const scope = sel('xScope', [['all', ar ? 'اللوحة كاملة' : 'Whole board']].concat(hasSel ? [['sel', ar ? 'التحديد فقط' : 'Selection only (' + S.sel.length + ')']] : []), st.scope);
@@ -1992,7 +1995,17 @@
       ta.style.overflow = 'visible'; /* never clip tall glyphs (Arabic fallback fonts are taller than the line box); the box still grows with the text */ ta.style.height = Math.max(fs * 1.7 * v.z, (o.t === 'text' || o.t === 'comment' ? 0 : (b.h - 2 * pad) * v.z)) + 'px'; ta.style.fontSize = (fs * v.z) + 'px'; ta.style.lineHeight = '1.3';
       ta.style.color = o.t === 'shape' ? (WB.isDark(o.fill || '#99c9ef') ? '#fff' : '#201f1e') : (o.t === 'text' ? (o.color || '#201f1e') : '#201f1e'); ta.dir = 'auto'; ta.style.textAlign = o.t === 'shape' ? 'center' : 'start';
       ta.style.fontFamily = WB.famOf(o.ff, 'inherit'); ta.style.fontWeight = o.bold ? '700' : '400'; if (o.t === 'note' || o.t === 'text') ta.style.outline = 'none';
-      if (o.t === 'text' && o.wFit) ta.style.whiteSpace = 'pre'; /* an auto-fitted text box never wraps while it is edited again: its width was measured on the canvas and can be a little narrower than the editor's own text */
+      if (o.t === 'text' && o.wFit) {
+        /* an auto-fitted box that holds one line keeps not wrapping while it is edited again: its width was measured on the canvas and
+           can be a little narrower than the editor's own text, so it grows as it is typed into. A box that was already wrapping keeps
+           wrapping, though: adding a word to a paragraph must add a line, not turn the paragraph into one long line that runs off the
+           slide. */
+        /* how many lines the board itself draws: measured on the canvas with the box's own font, with a little slack, because a fitted
+           box is exactly as wide as its text and an exact-width measure can split the last word off */
+        const ctxm = ctx; ctxm.save(); ctxm.font = (o.bold ? 'bold ' : '') + (o.size || 32) + 'px ' + WB.famOf(o.ff, WB.FONT);
+        const lines = WB.wrap(ctxm, o.text || '', Math.max(40, (o.w || 400) - 24) * 1.03 + 4).length; ctxm.restore();
+        if (lines <= 1) ta.style.whiteSpace = 'pre';
+      }
       if (o.t === 'shape') ta.style.background = o.fill || '#99c9ef';
       if (o.t === 'note') ta.style.background = o.color;
       if (o.t === 'comment') { ta.style.background = '#fff'; ta.style.padding = '6px 8px'; }
