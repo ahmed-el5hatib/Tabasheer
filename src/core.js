@@ -354,6 +354,7 @@ WB.fillLine = (ctx, line, x0, x1, y, align, fb) => {
   const rtl = WB.isRTL(line, fb);
   ctx.direction = rtl ? 'rtl' : 'ltr';
   if (align === 'center') { ctx.textAlign = 'center'; ctx.fillText(line, (x0 + x1) / 2, y); }
+  else if (align === 'right') { ctx.textAlign = 'right'; ctx.fillText(line, x1, y); }
   else if (rtl) { ctx.textAlign = 'right'; ctx.fillText(line, x1, y); }
   else { ctx.textAlign = 'left'; ctx.fillText(line, x0, y); }
   ctx.direction = 'ltr';
@@ -456,7 +457,7 @@ WB.drawObj = (ctx, o, redraw) => {
       const lines = WB.wrap(ctx, o.text, (o.w || 400) - 24); WB.FONT = saved; ctx.font = `${fw}${o.size}px ${fam}`;
       ctx.fillStyle = o.color || '#201f1e'; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
       if (!o.text && WB.placeholderFor === o) { ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillText('Start typing', o.x + 12, o.y + 15); }
-      else { const fb = WB.isRTL(o.text, false); lines.forEach((l, i) => WB.fillLine(ctx, l, o.x + 12, o.x + (o.w || 400) - 12, o.y + 15 + i * o.size * 1.3, 'left', fb)); }
+      else { const fb = WB.isRTL(o.text, false); lines.forEach((l, i) => WB.fillLine(ctx, l, o.x + 12, o.x + (o.w || 400) - 12, o.y + 15 + i * o.size * 1.3, o.align === 'center' || o.align === 'right' ? o.align : 'left', fb)); }
       o.h = Math.max(69, lines.length * o.size * 1.3 + 30);
       break;
     }

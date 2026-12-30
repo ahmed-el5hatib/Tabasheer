@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.29 (30 Dec 2026)
+
+- Text alignment. A text box was always left-aligned, so a title could only be centred by shrinking its box until the text happened to sit in the middle. A text box now has an alignment control beside the font size - left, centred, right, one click to cycle - and the picture and vector exports follow it (SVG and PDF text keeps its anchor).
+
+
 ## 1.3.28 (29 Dec 2026)
 
 - Fix: adding a word to a paragraph turned the paragraph into one long line. A text box that had shrunk to fit its text was treated as a single line for ever after, so the next edit stopped it wrapping and let it grow as wide as the whole sentence - a paragraph sitting in a 390 px box became a 1595 px line running off the slide and out of the picture. A box that is already wrapping keeps wrapping now, while a one-line label still grows as it is typed into.
