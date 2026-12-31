@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.30 (31 Dec 2026)
+
+- Duplicate a slide, with what is inside it. The frames panel has a copy button on each slide: the frame and the objects inside it are copied one slide to the right with new ids, so the copy can be edited without touching the original - the usual case being the same diagram again with one thing changed. Connectors between copied objects stay attached to the copies, while a connector that pointed at something outside the slide keeps its shape and loses the attachment. The panel lists the new slide straight away and the toast says what was copied.
+
+
 ## 1.3.29 (30 Dec 2026)
 
 - Text alignment. A text box was always left-aligned, so a title could only be centred by shrinking its box until the text happened to sit in the middle. A text box now has an alignment control beside the font size - left, centred, right, one click to cycle - and the picture and vector exports follow it (SVG and PDF text keeps its anchor).

@@ -429,7 +429,7 @@
     root.append(bg);
   }
   S.backupModal = backupModal;
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.29 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.30 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -764,7 +764,8 @@
     up: svg('<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>', 15, 15),
     down: svg('<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>', 15, 15),
     del: svg('<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>', 15, 15),
-    notes: svg('<path d="M6 3h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/>', 15, 15)
+    notes: svg('<path d="M6 3h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/>', 15, 15),
+    copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/>', 15, 15)
   };
   /* What the lecturer means to say on this slide. It lives on the frame, so it travels with the board file, and it is only ever
      shown in the presenter window, never on the projected board. */
@@ -789,7 +790,7 @@
     const old = $('#layersPanel'); if (old) old.remove();
     const panel = h('div', { class: 'layerspanel', id: 'layersPanel', onpointerdown: (e) => e.stopPropagation() });
     const paint = () => {
-      if (!S.board) { panel.remove(); return; }
+      if (!S.board) { S.framesPaint = null; panel.remove(); return; }
       const b = WB.ensureLayers(S.board), base = b.layers[0].id, count = (L) => b.objs.filter(o => (o.layer || base) === L.id).length;
       panel.textContent = '';
       panel.append(h('div', { class: 'lphead' }, h('span', null, 'Layers'),
@@ -835,7 +836,7 @@
       const fr = S.board.frames = S.board.frames || [];
       panel.textContent = '';
       panel.append(h('div', { class: 'lphead' }, h('span', null, 'Frames and steps'),
-        h('button', { class: 'lpx', title: 'Close', 'aria-label': 'Close the frames panel', html: IC.close, onclick: () => panel.remove() })));
+        h('button', { class: 'lpx', title: 'Close', 'aria-label': 'Close the frames panel', html: IC.close, onclick: () => { S.framesPaint = null; panel.remove(); } })));
       const list = h('div', { class: 'lplist' });
       if (!fr.length) list.append(h('div', { class: 'lpempty' }, 'No slide frames yet. Add one, then move the content inside its blue outline.'));
       for (let i = 0; i < fr.length; i++) {
@@ -846,6 +847,7 @@
           h('span', { class: 'lpname', onclick: (e) => { e.stopPropagation(); dialog('Rename frame', f.name || '', (v) => { f.name = v || f.name; touch(); paint(); draw(); }); } }, f.name || 'Slide ' + (i + 1)),
           btn('Move up', LP_IC.up, () => { if (i > 0) { fr.splice(i, 1); fr.splice(i - 1, 0, f); touch(); paint(); draw(); } }),
           btn('Move down', LP_IC.down, () => { if (i < fr.length - 1) { fr.splice(i, 1); fr.splice(i + 1, 0, f); touch(); paint(); draw(); } }),
+          btn('Duplicate this slide with what is inside it', LP_IC.copy, () => dupFrame(f, i)),
           btn(f.notes ? 'Edit the notes for this slide' : 'Add notes for this slide', LP_IC.notes, () => frameNotes(f, () => { touch(); paint(); presenterPush(); }), f.notes ? 'on' : ''),
           btn('Delete this frame', LP_IC.del, () => { fr.splice(i, 1); touch(); paint(); draw(); })));
       }
@@ -857,6 +859,7 @@
         h('label', { class: 'lpcheck' }, h('input', { type: 'checkbox', id: 'frSteps', checked: S.data.settings.steps !== false, onchange: (e) => { S.data.settings.steps = e.target.checked; touch(); draw(); } }), 'Show step numbers (' + steps + ')')));
       root.append(panel);
     };
+    S.framesPaint = paint;
     paint();
   }
   S.framesPanel = framesPanel;
@@ -2409,6 +2412,26 @@
   }
   S.recordToggle = recordToggle;
   /* ---------- slides: frames on the board shown in order with camera transitions (slides.js) ---------- */
+  /* Copying a slide is what a lecturer does next when the same picture comes back with one thing changed: the frame and the objects
+     inside it are duplicated one slide to the right, with new ids, so editing the copy never touches the original. A connector that
+     pointed at something outside the slide keeps its shape but loses the attachment, since the object it held is not coming along. */
+  function dupFrame(f, i) {
+    const b = S.board, gap = 60, dx = f.w + gap;
+    const inside = WB.visibleObjs(b).filter(o => { const q = WB.bbox(o); const cx = q.x + q.w / 2, cy = q.y + q.h / 2; return cx >= f.x && cx <= f.x + f.w && cy >= f.y && cy <= f.y + f.h; });
+    const idm = {}, gid = {}, copy = [];
+    for (const o of inside) { const c = JSON.parse(JSON.stringify(o)); const nid = WB.uid(); idm[o.id] = nid; c.id = nid; delete c.locked; if (c.g) { if (!gid[c.g]) gid[c.g] = WB.uid(); c.g = gid[c.g]; } copy.push(c); }
+    for (const c of copy) {
+      if (Array.isArray(c.pts)) c.pts = c.pts.map(p => [p[0] + dx, p[1], p[2] || 1]);
+      else c.x = (c.x || 0) + dx;
+      for (const k of ['a1', 'a2']) { if (c[k]) { if (idm[c[k]]) c[k] = idm[c[k]]; else delete c[k]; } }
+    }
+    const nf = Object.assign({}, f, { id: WB.uid(), name: (f.name || ('Slide ' + (i + 1))) + ' copy', x: f.x + dx });
+    b.frames.splice(i + 1, 0, nf);
+    b.objs.push(...copy);
+    touch(); draw(); if (S.framesPaint) S.framesPaint();
+    toast('Slide ' + (i + 1) + ' copied to slide ' + (i + 2) + ' with ' + copy.length + ' object' + (copy.length === 1 ? '' : 's'));
+  }
+  S.dupFrame = dupFrame;
   function addFrame() { const b = S.board; b.frames = b.frames || []; const f = WB_SLIDES.newFrame(b.frames, center(), Math.round(Math.min(1600, Math.max(480, (W / b.view.z) * 0.7)))); b.frames.push(f); touch(); draw(); toast('Slide ' + b.frames.length + ' added. Move the content inside the blue frame.'); return f; }
   function slideshow(mode) {
     const fr = S.board.frames || []; if (!fr.length) { toast('Add a slide frame first (More, Add slide frame)'); return; }
