@@ -137,12 +137,15 @@
 
   /* ---------- history ---------- */
   const imgMap = new Map();
-  const snap = () => JSON.stringify(S.board.objs, (k, v) => { if (k === 'src' && typeof v === 'string' && v.length > 300) { let id = '@img:' + v.length + ':' + v.slice(-24); imgMap.set(id, v); return id; } return v; });
+  /* the snapshot carries the slide frames too: a duplicated or deleted slide has to come back with the objects it holds, and an undo
+     that took the objects away while leaving the slide behind was worse than no undo at all */
+  const snap = () => JSON.stringify({ o: S.board.objs, f: S.board.frames || [] }, (k, v) => { if (k === 'src' && typeof v === 'string' && v.length > 300) { let id = '@img:' + v.length + ':' + v.slice(-24); imgMap.set(id, v); return id; } return v; });
   const unsnap = (t) => JSON.parse(t, (k, v) => (k === 'src' && typeof v === 'string' && v.startsWith('@img:')) ? imgMap.get(v) : v);
   function histReset() { S.hist = [snap()]; S.hi = 0; updateHist(); }
   function commit() { S.hist.length = S.hi + 1; S.hist.push(snap()); if (S.hist.length > 150) S.hist.shift(); S.hi = S.hist.length - 1; touch(); updateHist(); }
-  function undo() { if (S.hi <= 0) return; S.hi--; S.board.objs = unsnap(S.hist[S.hi]); S.sel = []; touch(); updateHist(); draw(); }
-  function redo() { if (S.hi >= S.hist.length - 1) return; S.hi++; S.board.objs = unsnap(S.hist[S.hi]); S.sel = []; touch(); updateHist(); draw(); }
+  const restore = (t) => { const st = unsnap(t); if (Array.isArray(st)) { S.board.objs = st; return; } S.board.objs = st.o || []; S.board.frames = st.f || []; };
+  function undo() { if (S.hi <= 0) return; S.hi--; restore(S.hist[S.hi]); S.sel = []; touch(); updateHist(); draw(); if (S.framesPaint) S.framesPaint(); }
+  function redo() { if (S.hi >= S.hist.length - 1) return; S.hi++; restore(S.hist[S.hi]); S.sel = []; touch(); updateHist(); draw(); if (S.framesPaint) S.framesPaint(); }
   /* web (one sample): after clicking Undo the pen palette closed and Select was the active tool; the buttons do the same here (Ctrl+Z does not change the tool) */
   function histTool() { if (inkMode() && S.tool !== 'lasso') { setTool('select'); } }
   function updateHist() { const u = $('#bUndo'), r = $('#bRedo'), can = S.hi < S.hist.length - 1; if (u) u.disabled = S.hi <= 0; if (r) { r.disabled = !can; const pl = $('#redoPill'); if (pl) pl.style.display = can ? '' : 'none'; } }
@@ -429,7 +432,7 @@
     root.append(bg);
   }
   S.backupModal = backupModal;
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.30 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.31 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -845,11 +848,11 @@
         list.append(h('div', { class: 'lprow', 'data-frame': f.id, title: 'Go to ' + (f.name || 'this frame'), onclick: () => goTo(f) },
           h('span', { class: 'lpnum' }, String(i + 1)),
           h('span', { class: 'lpname', onclick: (e) => { e.stopPropagation(); dialog('Rename frame', f.name || '', (v) => { f.name = v || f.name; touch(); paint(); draw(); }); } }, f.name || 'Slide ' + (i + 1)),
-          btn('Move up', LP_IC.up, () => { if (i > 0) { fr.splice(i, 1); fr.splice(i - 1, 0, f); touch(); paint(); draw(); } }),
-          btn('Move down', LP_IC.down, () => { if (i < fr.length - 1) { fr.splice(i, 1); fr.splice(i + 1, 0, f); touch(); paint(); draw(); } }),
+          btn('Move up', LP_IC.up, () => { if (i > 0) { fr.splice(i, 1); fr.splice(i - 1, 0, f); commit(); paint(); draw(); } }),
+          btn('Move down', LP_IC.down, () => { if (i < fr.length - 1) { fr.splice(i, 1); fr.splice(i + 1, 0, f); commit(); paint(); draw(); } }),
           btn('Duplicate this slide with what is inside it', LP_IC.copy, () => dupFrame(f, i)),
           btn(f.notes ? 'Edit the notes for this slide' : 'Add notes for this slide', LP_IC.notes, () => frameNotes(f, () => { touch(); paint(); presenterPush(); }), f.notes ? 'on' : ''),
-          btn('Delete this frame', LP_IC.del, () => { fr.splice(i, 1); touch(); paint(); draw(); })));
+          btn('Delete this frame', LP_IC.del, () => { fr.splice(i, 1); commit(); paint(); draw(); })));
       }
       const steps = S.board.objs.filter(o => o.step).length;
       panel.append(list, h('div', { class: 'lpfoot' },
@@ -2428,11 +2431,11 @@
     const nf = Object.assign({}, f, { id: WB.uid(), name: (f.name || ('Slide ' + (i + 1))) + ' copy', x: f.x + dx });
     b.frames.splice(i + 1, 0, nf);
     b.objs.push(...copy);
-    touch(); draw(); if (S.framesPaint) S.framesPaint();
+    commit(); draw(); if (S.framesPaint) S.framesPaint();
     toast('Slide ' + (i + 1) + ' copied to slide ' + (i + 2) + ' with ' + copy.length + ' object' + (copy.length === 1 ? '' : 's'));
   }
   S.dupFrame = dupFrame;
-  function addFrame() { const b = S.board; b.frames = b.frames || []; const f = WB_SLIDES.newFrame(b.frames, center(), Math.round(Math.min(1600, Math.max(480, (W / b.view.z) * 0.7)))); b.frames.push(f); touch(); draw(); toast('Slide ' + b.frames.length + ' added. Move the content inside the blue frame.'); return f; }
+  function addFrame() { const b = S.board; b.frames = b.frames || []; const f = WB_SLIDES.newFrame(b.frames, center(), Math.round(Math.min(1600, Math.max(480, (W / b.view.z) * 0.7)))); b.frames.push(f); commit(); draw(); toast('Slide ' + b.frames.length + ' added. Move the content inside the blue frame.'); return f; }
   function slideshow(mode) {
     const fr = S.board.frames || []; if (!fr.length) { toast('Add a slide frame first (More, Add slide frame)'); return; }
     closeMenu(); const home = Object.assign({}, S.board.view); const sh = S.show = { i: 0, mode: mode || 'pan', busy: false, reveal: 0 };

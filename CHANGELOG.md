@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.31 (1 Jan 2027)
+
+- Fix: duplicating a slide made no undo step, so pressing undo straight after a copy wiped every object on the board instead of taking the copy away - the copy had been made outside the history, so undo fell back to the state before the slide was built. Duplicating records a step now.
+
+
+- Slides are part of the undo history. Undo after adding, deleting, reordering or duplicating a slide puts the slide back with its contents, instead of leaving an empty frame behind while taking its objects away. Deleting a slide by mistake is undoable for the first time.
+
+
 ## 1.3.30 (31 Dec 2026)
 
 - Duplicate a slide, with what is inside it. The frames panel has a copy button on each slide: the frame and the objects inside it are copied one slide to the right with new ids, so the copy can be edited without touching the original - the usual case being the same diagram again with one thing changed. Connectors between copied objects stay attached to the copies, while a connector that pointed at something outside the slide keeps its shape and loses the attachment. The panel lists the new slide straight away and the toast says what was copied.
