@@ -484,10 +484,16 @@ WB.drawObj = (ctx, o, redraw) => {
         if (vert) {
           ctx.save(); ctx.translate(o.x + band / 2, o.y + o.h / 2); ctx.rotate(-Math.PI / 2);
           ctx.font = 'bold 14px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText(o.text, 0, 0, Math.max(20, o.h - 16)); ctx.restore(); /* a long title shrinks to the band instead of running out of the lane */
+          /* a long title shrinks to the band instead of running out of the lane, but only so far: past a third narrower it is cut with an
+             ellipsis rather than squashed flat */
+          { const room = Math.max(20, o.h - 16), tw = ctx.measureText(o.text).width;
+            ctx.fillText(tw > room * 1.35 ? WB.ellipsis(ctx, o.text, room) : o.text, 0, 0, room); }
+          ctx.restore();
         } else {
           ctx.font = 'bold 14px "Segoe UI",system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-          ctx.fillText(o.text, o.x + 12, o.y + band / 2, Math.max(20, o.w - 24));
+          const room = Math.max(20, o.w - 24), tw = ctx.measureText(o.text).width;
+          /* up to a third narrower reads fine condensed; past that the title would be squashed flat, so it is cut with an ellipsis */
+          ctx.fillText(tw > room * 1.35 ? WB.ellipsis(ctx, o.text, room) : o.text, o.x + 12, o.y + band / 2, room);
         }
       }
       ctx.restore();
@@ -547,13 +553,28 @@ WB.drawObj = (ctx, o, redraw) => {
     case 'image': { const im = WB.getImg(o.src, redraw); if (im) ctx.drawImage(im, o.x, o.y, o.w, o.h); else { ctx.fillStyle = '#ddd'; ctx.fillRect(o.x, o.y, o.w, o.h); } break; }
     case 'doc': {
       ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2; ctx.fillStyle = '#fff'; ctx.fillRect(o.x, o.y, o.w, o.h); ctx.restore();
-      ctx.fillStyle = '#4f6bed'; ctx.fillRect(o.x, o.y, o.w, 34); ctx.font = `600 15px ${WB.FONT}`; ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(WB.clip(ctx, o.name, o.w - 20), o.x + 10, o.y + 17);
-      WB.drawLabel(ctx, o.text, o.x + 10, o.y + 44, o.w - 20, o.h - 54, 13, '#333', 'left', 'top');
+      ctx.fillStyle = '#4f6bed'; ctx.fillRect(o.x, o.y, o.w, 34); ctx.font = `600 15px ${WB.FONT}`; ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(WB.ellipsis(ctx, o.name, o.w - 20), o.x + 10, o.y + 17);
+      /* the body is a preview inside a fixed card, so it is cut when it runs out of room - but the last line says so */
+      { ctx.save(); ctx.font = '13px ' + WB.FONT;
+        const lh = 13 * 1.3, boxH = o.h - 54, maxLines = Math.max(1, Math.floor(boxH / lh)), all = WB.wrap(ctx, o.text || '', o.w - 20);
+        ctx.restore();
+        const shown = all.slice(0, maxLines);
+        if (all.length > maxLines) { ctx.save(); ctx.font = '13px ' + WB.FONT; shown[shown.length - 1] = WB.ellipsis(ctx, shown[shown.length - 1] + ' ' + all.slice(maxLines).join(' '), o.w - 20); ctx.restore(); }
+        WB.drawLabel(ctx, shown.join('\n'), o.x + 10, o.y + 44, o.w - 20, boxH, 13, '#333', 'left', 'top'); }
       break;
     }
   }
 };
 WB.clip = (ctx, s, w) => { s = String(s); while (s.length > 3 && ctx.measureText(s).width > w) s = s.slice(0, -2); return s; };
+/* text that has to be cut should say so: a name that fits comes back whole, one that does not ends in an ellipsis instead of stopping
+   in the middle of a word with nothing to show it was cut */
+WB.ellipsis = (ctx, s, w) => {
+  s = String(s == null ? '' : s);
+  if (ctx.measureText(s).width <= w) return s;
+  let lo = 0, hi = s.length;
+  while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (ctx.measureText(s.slice(0, mid) + '\u2026').width <= w) lo = mid; else hi = mid - 1; }
+  return (lo > 0 ? s.slice(0, lo).replace(/\s+$/, '') : '') + '\u2026';
+};
 WB.drawLabel = (ctx, text, x, y, w, h, size, color, align, valign) => {
   if (!text) return;
   ctx.save(); ctx.beginPath(); ctx.rect(x - 2, y - 2, w + 4, h + 4); ctx.clip();

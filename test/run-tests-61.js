@@ -24,9 +24,13 @@ const longLane=calls.lanes.find(o=>o.kind==='h'&&o.text.length>50);
 const shortLane=calls.lanes.find(o=>o.kind==='h'&&o.text==='Short');
 const vertLane=calls.lanes.find(o=>o.kind==='v');
 const callFor=(lane)=>calls.seen.filter(c=>c.t===lane.text);
-ok(callFor(longLane).length>0,'the long title is drawn');
-ok(callFor(longLane).every(c=>c.mw!==null&&c.mw<=longLane.w),'the long title is drawn to the band width, so it cannot leave the lane (maxWidth='+callFor(longLane).map(c=>c.mw).join(',')+', lane '+longLane.w+')');
-ok(callFor(vertLane).every(c=>c.mw!==null&&c.mw<=vertLane.h),'a vertical lane title is drawn to the band length ('+callFor(vertLane).map(c=>c.mw).join(',')+', lane '+vertLane.h+')');
+/* a title that fits is drawn whole; one that does not is drawn cut with an ellipsis, so a drawn title is the lane's own text
+   or a prefix of it ending in an ellipsis */
+const drawnFor=(lane)=>calls.seen.filter(c=>c.t===lane.text||(/\u2026$/.test(c.t)&&lane.text.startsWith(c.t.replace(/\u2026$/,'').trimEnd())));
+ok(drawnFor(longLane).length>0,'the long title is drawn');
+ok(drawnFor(longLane).every(c=>c.mw!==null&&c.mw<=longLane.w),'the long title is drawn to the band width, so it cannot leave the lane (maxWidth='+drawnFor(longLane).map(c=>c.mw).join(',')+', lane '+longLane.w+')');
+ok(drawnFor(vertLane).some(c=>c.mw!==null&&c.mw<=vertLane.h),'a vertical lane title is drawn to the band length ('+drawnFor(vertLane).filter(c=>c.mw<=vertLane.h).map(c=>c.mw).join(',')+', lane '+vertLane.h+')');
+ok(drawnFor(longLane).some(c=>/\u2026$/.test(c.t)),'a title far too long for the band is cut with an ellipsis rather than squashed flat ('+drawnFor(longLane).map(c=>c.t).join(' | ').slice(0,90)+')');
 ok(callFor(shortLane).length>0,'a short title is still drawn');
 // the title survives a save and comes out in the vector export
 const exp=await pg.evaluate(async()=>{const S=WB.app;const r=await WB.exportSvg(S.board,S.board.objs,{embedFonts:false});const str=String(r&&r.svg||'');return /Payments team/.test(str)&&/Short/.test(str);});
@@ -34,8 +38,12 @@ ok(exp,'lane titles are in the vector export');
 // the export shrinks an over-long title the same way the canvas does, and leaves a short one alone
 const expk=await pg.evaluate(async()=>{const S=WB.app;const r=await WB.exportSvg(S.board,S.board.objs,{embedFonts:false});const str=String(r&&r.svg||'');
   const m=/scale\(([\d.]+) 1\)/g;let n=0,v=[];let x;while((x=m.exec(str))){n++;v.push(+x[1]);}
-  return {scaled:n,factors:v};});
-ok(expk.scaled>0&&expk.factors.every(f=>f<1),'an over-long title is scaled to the band in the vector export ('+JSON.stringify(expk)+')');
+  const lane=S.board.objs.find(o=>o.t==='swimlane'&&o.kind!=='v');const keep=lane.text;
+  lane.text='A title a little too long for the band';const r2=await WB.exportSvg(S.board,S.board.objs,{embedFonts:false});const s2=String(r2&&r2.svg||'');lane.text=keep;
+  const m2=/scale\(([\d.]+) 1\)/g;const mild=[];let y;while((y=m2.exec(s2)))mild.push(+y[1]);
+  return {scaled:n,factors:v,cut:/\u2026/.test(str),mild:mild};});
+ok(expk.cut&&expk.factors.every(f=>f>=0.7),'an over-long title is cut in the vector export, not squashed flat ('+JSON.stringify(expk)+')');
+ok(expk.mild.length>0&&expk.mild.every(f=>f<1&&f>=0.7),'a slightly over-long title is still condensed to the band in the export ('+JSON.stringify(expk)+')');
 ok(errs.length===0,'no page errors '+errs.join(';'));
 console.log('\n'+pass+' passed, '+fail+' failed');
 await br.close();srv.close();process.exit(fail?1:0);})();

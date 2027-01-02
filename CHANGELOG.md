@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.40 (2 Jan 2027)
+
+- Text that does not fit now says so instead of stopping mid-word. The document card's header name, the last line of the card's body, and a swimlane's title were all cut silently, so "Research notes on the second quarter" simply ended at the card edge and a narrow lane read "Stage two: analys" with nothing on screen to say more was there. Each of them now ends in an ellipsis when it runs out of room, and shows whole text as before when it fits.
+
+
 ## 1.3.39 (2 Jan 2027)
 
 - A comment grows to hold what it says. The text on a comment is clipped to its bubble, and the bubble was a fixed two lines tall, so a longer comment simply stopped mid-sentence with nothing on screen to say there was more. The bubble now grows with the text, and the comment's outline and its hit area grow with it, so a long comment can still be picked up where its text ends. A short comment looks exactly as before.
