@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.39 (2 Jan 2027)
+
+- A comment grows to hold what it says. The text on a comment is clipped to its bubble, and the bubble was a fixed two lines tall, so a longer comment simply stopped mid-sentence with nothing on screen to say there was more. The bubble now grows with the text, and the comment's outline and its hit area grow with it, so a long comment can still be picked up where its text ends. A short comment looks exactly as before.
+
+
 ## 1.3.38 (2 Jan 2027)
 
 - A new swimlane with nothing selected steps clear of the last one instead of landing on top of it. Two lanes added in a row sat at exactly the same place, so the second hid the first and the board looked like it had one lane. A lane drawn around a selection, and a lane added beside a selected lane, behave as before.

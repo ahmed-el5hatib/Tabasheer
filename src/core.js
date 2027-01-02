@@ -187,7 +187,7 @@ WB.bbox = function (o) {
     }
     case 'text': return { x: o.x, y: o.y, w: o.w || 200, h: o.h || Math.max(69, o.size * 1.3 + 30) };
     case 'react': return { x: o.x, y: o.y, w: o.size, h: o.size };
-    case 'comment': return { x: o.x, y: o.y, w: o.text ? 250 : 34, h: o.text ? 56 : 34 };
+    case 'comment': return { x: o.x, y: o.y, w: o.text ? 250 : 34, h: o.text ? Math.max(56, o.h || 56) : 34 };
     case 'shape': if (WB.LINES.includes(o.kind)) return { x: Math.min(o.x, o.x + o.w) - 6, y: Math.min(o.y, o.y + o.h) - 6, w: Math.abs(o.w) + 12, h: Math.abs(o.h) + 12 };
     // fallthrough
     default: return { x: o.x, y: o.y, w: o.w, h: o.h };
@@ -534,7 +534,14 @@ WB.drawObj = (ctx, o, redraw) => {
       ctx.save(); ctx.translate(o.x, o.y); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1;
       const pp = new Path2D('M17.0003 0.5C7.88757 0.5 0.500265 7.8873 0.500265 17C0.500265 19.7134 1.15635 22.2774 2.31948 24.5385L0.545052 31.6362C0.417261 32.1474 0.567034 32.6881 0.939605 33.0607C1.31218 33.4332 1.85291 33.583 2.36407 33.4552L9.46179 31.6808C11.7228 32.8439 14.2869 33.5 17.0003 33.5C26.113 33.5 33.5003 26.1127 33.5003 17C33.5003 7.8873 26.113 0.5 17.0003 0.5Z');
       ctx.fillStyle = WB.placeholderFor === o ? '#ebebeb' : '#fff'; ctx.fill(pp); ctx.shadowColor = 'transparent'; ctx.strokeStyle = g; ctx.lineWidth = 2.5; ctx.stroke(pp); ctx.restore();
-      if (o.text) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(o.x + 40, o.y, 210, 56, 8); ctx.fill(); ctx.restore(); WB.drawLabel(ctx, o.text, o.x + 48, o.y + 8, 194, 42, 14, '#201f1e', 'left', 'top'); }
+      if (o.text) {
+        /* a comment grows to hold what it says: the text is clipped to the bubble, so a comment longer than two lines lost its end */
+        ctx.save(); ctx.font = '14px ' + WB.FONT;
+        const cl = WB.wrap(ctx, o.text, 194).length; ctx.restore();
+        o.h = Math.max(56, Math.round(cl * 14 * 1.3 + 16));
+        ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(o.x + 40, o.y, 210, o.h, 8); ctx.fill(); ctx.restore();
+        WB.drawLabel(ctx, o.text, o.x + 48, o.y + 8, 194, o.h - 16, 14, '#201f1e', 'left', 'top');
+      }
       break;
     }
     case 'image': { const im = WB.getImg(o.src, redraw); if (im) ctx.drawImage(im, o.x, o.y, o.w, o.h); else { ctx.fillStyle = '#ddd'; ctx.fillRect(o.x, o.y, o.w, o.h); } break; }
