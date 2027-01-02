@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.33 (2 Jan 2027)
+
+- The board background is undoable. Picking a background pattern or a background colour changed the board but recorded no step, and the background was not part of the saved history at all, so undo could not put it back - a board changed to a dark colour for a projector stayed dark after undo. Each of the two now records a step, undo and redo move between them, and the board name is part of the same history: renaming a board and pressing undo puts the old name back in the title bar as well as in the file.
+
+
 ## 1.3.32 (2 Jan 2027)
 
 - Layers are undoable. Adding, deleting, renaming, hiding, locking or reordering a layer never entered the undo history, so pressing undo after a layer change skipped over it and landed on an older board state - and a deleted layer could come back as objects with nowhere to live. Each of those actions records a step now, and undo puts the layer back as it was: the layer list, its order, its visibility, its lock and which layer was selected. Redo works the same way.
