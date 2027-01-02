@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.32 (2 Jan 2027)
+
+- Layers are undoable. Adding, deleting, renaming, hiding, locking or reordering a layer never entered the undo history, so pressing undo after a layer change skipped over it and landed on an older board state - and a deleted layer could come back as objects with nowhere to live. Each of those actions records a step now, and undo puts the layer back as it was: the layer list, its order, its visibility, its lock and which layer was selected. Redo works the same way.
+
+
+- The layers panel refreshes on undo and redo. It used to keep the rows it was drawn with, so after an undo it listed a layer that no longer existed and its buttons acted on the old board. It now redraws itself from the restored board.
+
+
 ## 1.3.31 (1 Jan 2027)
 
 - Fix: duplicating a slide made no undo step, so pressing undo straight after a copy wiped every object on the board instead of taking the copy away - the copy had been made outside the history, so undo fell back to the state before the slide was built. Duplicating records a step now.

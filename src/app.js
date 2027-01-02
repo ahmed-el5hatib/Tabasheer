@@ -139,13 +139,13 @@
   const imgMap = new Map();
   /* the snapshot carries the slide frames too: a duplicated or deleted slide has to come back with the objects it holds, and an undo
      that took the objects away while leaving the slide behind was worse than no undo at all */
-  const snap = () => JSON.stringify({ o: S.board.objs, f: S.board.frames || [] }, (k, v) => { if (k === 'src' && typeof v === 'string' && v.length > 300) { let id = '@img:' + v.length + ':' + v.slice(-24); imgMap.set(id, v); return id; } return v; });
+  const snap = () => JSON.stringify({ o: S.board.objs, f: S.board.frames || [], l: S.board.layers || [], a: S.board.activeLayer || '' }, (k, v) => { if (k === 'src' && typeof v === 'string' && v.length > 300) { let id = '@img:' + v.length + ':' + v.slice(-24); imgMap.set(id, v); return id; } return v; });
   const unsnap = (t) => JSON.parse(t, (k, v) => (k === 'src' && typeof v === 'string' && v.startsWith('@img:')) ? imgMap.get(v) : v);
   function histReset() { S.hist = [snap()]; S.hi = 0; updateHist(); }
   function commit() { S.hist.length = S.hi + 1; S.hist.push(snap()); if (S.hist.length > 150) S.hist.shift(); S.hi = S.hist.length - 1; touch(); updateHist(); }
-  const restore = (t) => { const st = unsnap(t); if (Array.isArray(st)) { S.board.objs = st; return; } S.board.objs = st.o || []; S.board.frames = st.f || []; };
-  function undo() { if (S.hi <= 0) return; S.hi--; restore(S.hist[S.hi]); S.sel = []; touch(); updateHist(); draw(); if (S.framesPaint) S.framesPaint(); }
-  function redo() { if (S.hi >= S.hist.length - 1) return; S.hi++; restore(S.hist[S.hi]); S.sel = []; touch(); updateHist(); draw(); if (S.framesPaint) S.framesPaint(); }
+  const restore = (t) => { const st = unsnap(t); if (Array.isArray(st)) { S.board.objs = st; return; } S.board.objs = st.o || []; S.board.frames = st.f || []; if (Array.isArray(st.l) && st.l.length) { S.board.layers = st.l; S.board.activeLayer = st.a || st.l[st.l.length - 1].id; } };
+  function undo() { if (S.hi <= 0) return; S.hi--; restore(S.hist[S.hi]); S.sel = []; touch(); updateHist(); draw(); if (S.framesPaint) S.framesPaint(); if (S.layersPaint) S.layersPaint(); }
+  function redo() { if (S.hi >= S.hist.length - 1) return; S.hi++; restore(S.hist[S.hi]); S.sel = []; touch(); updateHist(); draw(); if (S.framesPaint) S.framesPaint(); if (S.layersPaint) S.layersPaint(); }
   /* web (one sample): after clicking Undo the pen palette closed and Select was the active tool; the buttons do the same here (Ctrl+Z does not change the tool) */
   function histTool() { if (inkMode() && S.tool !== 'lasso') { setTool('select'); } }
   function updateHist() { const u = $('#bUndo'), r = $('#bRedo'), can = S.hi < S.hist.length - 1; if (u) u.disabled = S.hi <= 0; if (r) { r.disabled = !can; const pl = $('#redoPill'); if (pl) pl.style.display = can ? '' : 'none'; } }
@@ -432,7 +432,7 @@
     root.append(bg);
   }
   S.backupModal = backupModal;
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.31 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.32 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -797,18 +797,18 @@
       const b = WB.ensureLayers(S.board), base = b.layers[0].id, count = (L) => b.objs.filter(o => (o.layer || base) === L.id).length;
       panel.textContent = '';
       panel.append(h('div', { class: 'lphead' }, h('span', null, 'Layers'),
-        h('button', { class: 'lpx', title: 'Close', 'aria-label': 'Close the layers panel', html: IC.close, onclick: () => panel.remove() })));
+        h('button', { class: 'lpx', title: 'Close', 'aria-label': 'Close the layers panel', html: IC.close, onclick: () => { S.layersPaint = null; panel.remove(); } })));
       const list = h('div', { class: 'lplist' });
       for (let i = b.layers.length - 1; i >= 0; i--) {
         const L = b.layers[i], n = count(L);
         const btn = (title, html, fn, cls) => h('button', { class: 'lpb' + (cls ? ' ' + cls : ''), title, 'aria-label': title, html, onclick: (e) => { e.stopPropagation(); fn(); } });
         const row = h('div', { class: 'lprow' + (L.id === b.activeLayer ? ' on' : '') + (L.visible === false ? ' hid' : ''), 'data-layer': L.id, title: 'Work on "' + L.name + '"', onclick: () => { b.activeLayer = L.id; touch(); paint(); } },
-          btn(L.visible === false ? 'Show this layer' : 'Hide this layer', L.visible === false ? LP_IC.eyeOff : LP_IC.eye, () => { L.visible = L.visible === false; if (L.visible === false) S.sel = S.sel.filter(o => WB.layerOf(b, o).id !== L.id); touch(); paint(); draw(); selBar(); }),
-          btn(L.locked ? 'Unlock this layer' : 'Lock this layer', L.locked ? LP_IC.lock : LP_IC.unlock, () => { L.locked = !L.locked; if (L.locked) S.sel = S.sel.filter(o => WB.layerOf(b, o).id !== L.id); touch(); paint(); draw(); selBar(); }, L.locked ? 'on' : ''),
-          h('span', { class: 'lpname', onclick: (e) => { e.stopPropagation(); dialog('Rename layer', L.name, (v) => { L.name = v || L.name; touch(); paint(); }); } }, L.name),
+          btn(L.visible === false ? 'Show this layer' : 'Hide this layer', L.visible === false ? LP_IC.eyeOff : LP_IC.eye, () => { L.visible = L.visible === false; if (L.visible === false) S.sel = S.sel.filter(o => WB.layerOf(b, o).id !== L.id); commit(); paint(); draw(); selBar(); }),
+          btn(L.locked ? 'Unlock this layer' : 'Lock this layer', L.locked ? LP_IC.lock : LP_IC.unlock, () => { L.locked = !L.locked; if (L.locked) S.sel = S.sel.filter(o => WB.layerOf(b, o).id !== L.id); commit(); paint(); draw(); selBar(); }, L.locked ? 'on' : ''),
+          h('span', { class: 'lpname', onclick: (e) => { e.stopPropagation(); dialog('Rename layer', L.name, (v) => { L.name = v || L.name; commit(); paint(); }); } }, L.name),
           h('span', { class: 'lpcount', title: n + ' object' + (n === 1 ? '' : 's') }, String(n)),
-          btn('Move layer up', LP_IC.up, () => { if (i < b.layers.length - 1) { b.layers.splice(i, 1); b.layers.splice(i + 1, 0, L); touch(); paint(); draw(); } }),
-          btn('Move layer down', LP_IC.down, () => { if (i > 0) { b.layers.splice(i, 1); b.layers.splice(i - 1, 0, L); touch(); paint(); draw(); } }),
+          btn('Move layer up', LP_IC.up, () => { if (i < b.layers.length - 1) { b.layers.splice(i, 1); b.layers.splice(i + 1, 0, L); commit(); paint(); draw(); } }),
+          btn('Move layer down', LP_IC.down, () => { if (i > 0) { b.layers.splice(i, 1); b.layers.splice(i - 1, 0, L); commit(); paint(); draw(); } }),
           btn('Delete this layer', LP_IC.del, () => {
             if (b.layers.length < 2) { toast('A board needs at least one layer'); return; }
             const drop = () => { b.layers = b.layers.filter(x => x !== L); b.objs = b.objs.filter(o => o.layer !== L.id); S.sel = S.sel.filter(o => o.layer !== L.id); if (b.activeLayer === L.id) b.activeLayer = b.layers[b.layers.length - 1].id; commit(); paint(); draw(); selBar(); };
@@ -817,13 +817,14 @@
         list.append(row);
       }
       panel.append(list, h('div', { class: 'lpfoot' },
-        h('button', { class: 'btn', id: 'lpAdd', onclick: () => { const L = { id: WB.uid(), name: 'Layer ' + (b.layers.length + 1), visible: true, locked: false }; b.layers.push(L); b.activeLayer = L.id; touch(); paint(); draw(); } }, '+ New layer'),
+        h('button', { class: 'btn', id: 'lpAdd', onclick: () => { const L = { id: WB.uid(), name: 'Layer ' + (b.layers.length + 1), visible: true, locked: false }; b.layers.push(L); b.activeLayer = L.id; commit(); paint(); draw(); } }, '+ New layer'),
         h('button', { class: 'btn', id: 'lpMoveSel', title: 'Move the selected objects to the active layer', disabled: !S.sel.length, onclick: () => { const L = b.layers.find(l => l.id === b.activeLayer), list2 = [], seen = new Set();
           /* a stage takes what sits inside it to the new layer, or the stage and its boxes would end up on different layers */
           for (const o of S.sel) { if (o.locked || seen.has(o)) continue; seen.add(o); list2.push(o); if (o.t === 'swimlane') for (const k of laneKids(o)) if (!k.locked && !seen.has(k)) { seen.add(k); list2.push(k); } }
           if (!list2.length) { toast('Select the objects first'); return; } list2.forEach(o => { o.layer = L.id; }); commit(); paint(); draw(); toast('Moved ' + list2.length + ' object' + (list2.length === 1 ? '' : 's') + ' to "' + L.name + '"'); } }, 'Move selection')));
       root.append(panel);
     };
+    S.layersPaint = paint;
     paint();
   }
   S.layersPanel = layersPanel;
