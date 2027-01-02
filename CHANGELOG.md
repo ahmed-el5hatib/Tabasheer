@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.38 (2 Jan 2027)
+
+- A new swimlane with nothing selected steps clear of the last one instead of landing on top of it. Two lanes added in a row sat at exactly the same place, so the second hid the first and the board looked like it had one lane. A lane drawn around a selection, and a lane added beside a selected lane, behave as before.
+
+
 ## 1.3.37 (2 Jan 2027)
 
 - A note grows to hold what is written on it, instead of hiding the end of a long paragraph. The text on a note is clipped to the note, so a paragraph that needed more room than the note was tall simply stopped at the bottom edge with nothing on screen to say there was more. The note now grows to fit as the text is drawn. Its default size is unchanged, and a note you have made smaller stays as small as you made it until the text needs the room.
