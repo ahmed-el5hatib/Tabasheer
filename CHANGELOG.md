@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.34 (2 Jan 2027)
+
+- Renaming a slide and writing its presenter notes are undoable. Both changed the board file without recording a step, so undo after either one jumped back over it to an older state of the board instead of taking the change away. Each records a step now, and the frames panel redraws with the restored name and note.
+
+
 ## 1.3.33 (2 Jan 2027)
 
 - The board background is undoable. Picking a background pattern or a background colour changed the board but recorded no step, and the background was not part of the saved history at all, so undo could not put it back - a board changed to a dark colour for a projector stayed dark after undo. Each of the two now records a step, undo and redo move between them, and the board name is part of the same history: renaming a board and pressing undo puts the old name back in the title bar as well as in the file.
