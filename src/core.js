@@ -369,9 +369,11 @@ WB.wrap = (ctx, text, maxW) => {
     for (const word of para.split(/(\s+)/)) {
       const test = cur + word;
       if (ctx.measureText(test).width > maxW && cur.trim() !== '') { lines.push(cur.trimEnd()); cur = word.trimStart(); } else cur = test;
-      while (ctx.measureText(cur).width > maxW && cur.length > 1) { // very long word
-        let i = cur.length - 1; while (i > 1 && ctx.measureText(cur.slice(0, i)).width > maxW) i--;
-        lines.push(cur.slice(0, i)); cur = cur.slice(i);
+      /* a word too wide for the box has to be broken somewhere; a hyphen at the break says it is one word cut in two, instead of
+         reading as two short words */
+      while (ctx.measureText(cur).width > maxW && cur.length > 1) {
+        let i = cur.length - 1; while (i > 1 && ctx.measureText(cur.slice(0, i) + '-').width > maxW) i--;
+        lines.push(cur.slice(0, i) + '-'); cur = cur.slice(i);
       }
     }
     lines.push(cur);
@@ -444,7 +446,12 @@ WB.drawObj = (ctx, o, redraw) => {
       ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(o.x, o.y, o.w, o.h, 4); ctx.fill();
       { const fs = o.fs || 28, fam = WB.famOf(o.ff, WB.FONT), pre = (o.bold ? 'bold ' : '') + fs + 'px ';
         const saved = WB.FONT; WB.FONT = fam;
-        if (o.text) { ctx.save(); ctx.font = pre + fam; WB.drawLabel(ctx, o.text, o.x + 12, o.y + 12, o.w - 24, o.h - 24, (o.bold ? 'bold ' : '') + fs, '#201f1e', 'left', 'top'); ctx.restore(); }
+        if (o.text) { ctx.save(); ctx.font = pre + fam;
+          /* a note grows to hold what is written on it: the label is clipped to the note, so a note that stayed 305 tall hid the rest of
+             a long paragraph with nothing on screen to say there was more */
+          const need = Math.round(WB.wrap(ctx, o.text, o.w - 24).length * fs * 1.3 + 24);
+          if (o.h < need) o.h = need;
+          WB.drawLabel(ctx, o.text, o.x + 12, o.y + 12, o.w - 24, o.h - 24, (o.bold ? 'bold ' : '') + fs, '#201f1e', 'left', 'top'); ctx.restore(); }
         else if (WB.placeholderFor === o) { WB.drawLabel(ctx, 'Add text', o.x + 12, o.y + 12, o.w - 24, o.h - 24, fs, 'rgba(0,0,0,.4)', 'left', 'top'); }
         WB.FONT = saved;
         if (o.liked) { ctx.save(); ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 3; ctx.beginPath(); ctx.roundRect(o.x + 17, o.y + o.h - 35, 36, 26, 13); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = '#201f1e'; ctx.font = '15px "Segoe UI Emoji","Segoe UI",sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText('\u{1F44D} 1', o.x + 35, o.y + o.h - 22); ctx.restore(); } }

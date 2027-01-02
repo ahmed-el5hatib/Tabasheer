@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.37 (2 Jan 2027)
+
+- A note grows to hold what is written on it, instead of hiding the end of a long paragraph. The text on a note is clipped to the note, so a paragraph that needed more room than the note was tall simply stopped at the bottom edge with nothing on screen to say there was more. The note now grows to fit as the text is drawn. Its default size is unchanged, and a note you have made smaller stays as small as you made it until the text needs the room.
+
+
+- A word too wide for its box is broken with a hyphen. Wrapping already happened between words; only a word wider than the box itself was cut, and it was cut silently, so "template" in a narrow note read as two short words. It now reads "templ- / ate". Checked the default note too: at its 305px width and 28px text the widest common word tried, "internationalisation" at 271px, fits inside the 281px of usable width, so ordinary words never break.
+
+
 ## 1.3.36 (2 Jan 2027)
 
 - Things dropped in the middle of the view step clear of what is already there. Every sticker, and every single object added from a template or a panel, landed at the centre of the view, so adding two in a row put the second exactly on top of the first and it looked like the click had done nothing. Each new one now takes the next free place: a row across the view, then a new row below it, and it never walks off the screen. A whole template keeps its own layout, since its pieces are meant to sit where the template puts them.
