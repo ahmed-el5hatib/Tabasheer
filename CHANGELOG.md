@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.36 (2 Jan 2027)
+
+- Things dropped in the middle of the view step clear of what is already there. Every sticker, and every single object added from a template or a panel, landed at the centre of the view, so adding two in a row put the second exactly on top of the first and it looked like the click had done nothing. Each new one now takes the next free place: a row across the view, then a new row below it, and it never walks off the screen. A whole template keeps its own layout, since its pieces are meant to sit where the template puts them.
+
+
 ## 1.3.35 (2 Jan 2027)
 
 - A new slide frame lands beside the last one instead of on top of it. Two frames added in a row sat at exactly the same place, so their outlines and labels were drawn over each other: the board looked like it had one slide, the label read as doubled text, and there was no way to tell the second slide existed. Each new frame now goes to the right of the last one with a gap, and the view moves to it only when it would land off screen.

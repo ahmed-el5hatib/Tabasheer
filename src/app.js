@@ -442,7 +442,7 @@
     root.append(bg);
   }
   S.backupModal = backupModal;
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.35 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.36 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -999,8 +999,8 @@
   /* ---------- stickers ---------- */
   function addSticker(ch, sz) {
     if (blockNonEditableLayer()) return null;
-    const c = center(), s = sz || 96;
-    const o = { id: WB.uid(), t: 'sticker', char: ch, x: Math.round(c.x - s / 2), y: Math.round(c.y - s / 2), w: s, h: s, layer: S.board.activeLayer };
+    const c = center(), s = sz || 96, p = freeSpot(s, s, Math.round(c.x - s / 2), Math.round(c.y - s / 2));
+    const o = { id: WB.uid(), t: 'sticker', char: ch, x: p.x, y: p.y, w: s, h: s, layer: S.board.activeLayer };
     S.board.objs.push(o); S.sel = [o]; commit(); renderChrome(); draw();
     return o;
   }
@@ -1156,6 +1156,22 @@
 
   /* ---------- placing & objects ---------- */
   const center = () => ({ x: (W / 2 - S.board.view.x) / S.board.view.z, y: (H / 2 - S.board.view.y) / S.board.view.z });
+  /* something dropped in the middle of the view should not land exactly on top of the last one: a second sticker used to sit on the
+     first with nothing to show for it. Step right and down until the new box is clear of what is already on the board. */
+  function freeSpot(w, h, x, y) {
+    const boxes = S.board.objs.map(o => { try { return WB.bbox(o); } catch (e) { return null; } }).filter(b => b && b.w > 0 && b.h > 0);
+    const hits = (a) => boxes.some(b => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y);
+    /* walk a grid of positions outward from the middle of the view, so a run of inserts makes a tidy row and then a new row, and never
+       walks off the screen */
+    const v = S.board.view, vx2 = -v.x / v.z + W / v.z, vy2 = -v.y / v.z + H / v.z;
+    const stepX = Math.max(24, w + 24), stepY = Math.max(24, h + 24);
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+      const px = Math.round(x + c * stepX), py = Math.round(y + r * stepY);
+      if (px + w > vx2 || py + h > vy2) continue;
+      if (!hits({ x: px, y: py, w, h })) return { x: px, y: py };
+    }
+    return { x: Math.round(x), y: Math.round(y) };
+  }
   function makeObj(pd, x, y) {
     switch (pd.t) {
       case 'note': return { id: WB.uid(), t: 'note', x: x - 152, y: y - 152, w: 305, h: 305, color: pd.color, text: '' };
@@ -1175,7 +1191,10 @@
     const c = center(); let b = null;
     for (const o of list) { const q = WB.bbox(o); b = b ? { x: Math.min(b.x, q.x), y: Math.min(b.y, q.y), x2: Math.max(b.x2, q.x + q.w), y2: Math.max(b.y2, q.y + q.h) } : { x: q.x, y: q.y, x2: q.x + q.w, y2: q.y + q.h }; }
     const dx = c.x - (b.x + b.x2) / 2, dy = c.y - (b.y + b.y2) / 2;
-    const idm = {}; for (const o of list) { WB.translate(o, dx, dy); const nid = WB.uid(); if (o.id) idm[o.id] = nid; o.id = nid; o.layer = S.board.activeLayer; S.board.objs.push(o); }
+    /* a single object from a template or a panel steps clear of what is already there; a whole template keeps its own layout */
+    let ex = 0, ey = 0;
+    if (list.length === 1) { const one = list[0]; WB.translate(one, dx, dy); const q = WB.bbox(one), sp = freeSpot(q.w, q.h, q.x, q.y); ex = sp.x - q.x; ey = sp.y - q.y; WB.translate(one, -dx, -dy); }
+    const idm = {}; for (const o of list) { WB.translate(o, dx + ex, dy + ey); const nid = WB.uid(); if (o.id) idm[o.id] = nid; o.id = nid; o.layer = S.board.activeLayer; S.board.objs.push(o); }
     for (const o of list) { if (o.a1 && idm[o.a1]) o.a1 = idm[o.a1]; if (o.a2 && idm[o.a2]) o.a2 = idm[o.a2]; }
     S.sel = list.length === 1 ? list : []; S.panel = null; S.subpanel = null; commit(); renderChrome(); draw();
   }
