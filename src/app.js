@@ -133,7 +133,9 @@
     try { await WB.store.save(S.data); } catch (e) { toast('Could not save: ' + e.message); }
   };
   function touch() { if (!S.board) return; S.board.edited = Date.now(); clearTimeout(saveTimer); saveTimer = setTimeout(S.saveNow, 600); }
-  function toast(msg) { const t = h('div', { class: 'toast' }, msg); root.append(t); setTimeout(() => t.remove(), 2600); }
+  /* a toast can carry one action, so a gallery change that has no board-level undo still has a way back */
+  const clearToasts = () => { const ts = document.querySelectorAll('.toast'); for (const t of ts) t.remove(); };
+  function toast(msg, act) { const t = h('div', { class: 'toast' }, msg); if (act) t.append(h('button', { class: 'tact', onclick: () => { t.remove(); act.fn(); } }, act.text)); (document.body || root).append(t); setTimeout(() => t.remove(), act ? 7000 : 2600); }
 
   /* ---------- history ---------- */
   const imgMap = new Map();
@@ -212,7 +214,7 @@
   function rulerDeg(a) { const dd = ((a * 180 / Math.PI) % 180 + 180) % 180; return Math.round(dd > 90 ? 180 - dd : dd); }
   S.rulerDeg = rulerDeg;
   function showGallery() {
-    findClose();
+    findClose(); clearToasts();
     if (S.board) { S.saveNow(); } S.board = null; S.sel = []; S.tool = 'select'; S.panel = null; S.flyout = null; S.pending = null; stage = null; canvas = null; ctx = null;
     root.replaceChildren(shell());
     const g = h('div', { class: 'gallery' });
@@ -248,10 +250,18 @@
     /* web (2026-11-25): the card menu lists Delete then Rename, with icons, and no Duplicate. Duplicate was an Enhanced-edition addition, but the desktop build never sets that flag, so the menu had no way to copy a board; it is here for both editions now. */
     const pencil = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#242424" stroke-width="1.100" stroke-linejoin="round"><path d="M12.500 4.500l3 3-8.500 8.500H4v-3z"/></svg>';
     const items = [
-      { text: 'Delete', icon: IC.trash, fn: () => confirmBox('Delete \u201c' + S.data.boards[id].name + '\u201d?', 'This cannot be undone.', () => { delete S.data.boards[id]; S.data.order = S.data.order.filter(x => x !== id); S.saveNow(); showGallery(); }) },
+      { text: 'Delete', icon: IC.trash, fn: () => confirmBox('Delete \u201c' + S.data.boards[id].name + '\u201d?', 'The board and everything on it go. You can put it back straight away if you change your mind.', () => {
+        const b = S.data.boards[id], at = S.data.order.indexOf(id);
+        delete S.data.boards[id]; S.data.order = S.data.order.filter(x => x !== id); S.saveNow(); showGallery();
+        toast('\u201c' + b.name + '\u201d deleted', { text: 'Undo', fn: () => { S.data.boards[id] = b; S.data.order.splice(at < 0 ? 0 : at, 0, id); S.saveNow(); showGallery(); toast('\u201c' + b.name + '\u201d is back'); } });
+      }) },
       { text: 'Rename', icon: pencil, fn: () => dialog('Rename whiteboard', S.data.boards[id].name, (v) => { S.data.boards[id].name = v || S.data.boards[id].name; S.saveNow(); showGallery(); }) }];
     /* Duplicate was gated behind the enhanced edition, which the desktop build does not set, so the card menu offered no way to start from an earlier board */
-    items.push({ text: 'Duplicate', icon: IC.dup, fn: () => { const c = JSON.parse(JSON.stringify(S.data.boards[id])); c.id = WB.uid(); c.name = c.name + ' (copy)'; c.edited = Date.now(); S.data.boards[c.id] = c; S.data.order.unshift(c.id); S.saveNow(); showGallery(); } });
+    items.push({ text: 'Duplicate', icon: IC.dup, fn: () => {
+      const c = JSON.parse(JSON.stringify(S.data.boards[id])); c.id = WB.uid(); c.name = c.name + ' (copy)'; c.edited = Date.now();
+      S.data.boards[c.id] = c; S.data.order.unshift(c.id); S.saveNow(); showGallery();
+      toast('Copied to \u201c' + c.name + '\u201d', { text: 'Undo', fn: () => { delete S.data.boards[c.id]; S.data.order = S.data.order.filter(x => x !== c.id); S.saveNow(); showGallery(); } });
+    } });
     const m = popMenu(btn, items, 'right');
     /* web (2026-11-25): the menu opens upward over the preview, 6 px in from the card's left edge, its bottom about 4 px below the footer top */
     const card = btn.closest('.card'), meta = btn.closest('.meta');
@@ -432,7 +442,7 @@
     root.append(bg);
   }
   S.backupModal = backupModal;
-  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.34 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
+  function aboutModal() { infoModal('About ' + (window.APP_NAME || 'Whiteboard'), h('div', null, (window.APP_NAME || 'This app') + ' is a personal whiteboard that works offline (its only network use is the optional update check). Version 1.3.35 (see CHANGELOG.md; 1.2.5 build of 25 Nov 2026: pinch-to-zoom and two-finger pan on touchscreens; eraser ring clears when another tool is chosen, no plus in it, adjustable eraser size; 1.2.0 added the update check against the project\'s GitHub Releases, a clearer selected Hand icon and live font changes while editing text). It is an independent project. Icons: Lucide (ISC), Twemoji (CC-BY 4.0), Fluent UI System Icons (MIT); see NOTICE-ICONS.md.')); }
   function privacyModal() { infoModal('Privacy and security', h('div', null, 'This app has no accounts and no cloud. Boards are stored only in a file on this computer (your user data folder). Nothing from your boards is ever sent anywhere. The one network use is the update check: it asks GitHub (public Releases of the project\'s own repository) whether a newer version exists, at start unless you turn that off in Settings, or when you press Check for updates. It sends no data except a normal web request.')); }
   // Update flow: the main process asks GitHub Releases; the user decides. Silent when there is nothing new (auto) or a failure (auto).
   let updateBusy = false;
@@ -471,6 +481,7 @@
 
   /* ---------- editor ---------- */
   function openBoard(id) {
+    clearToasts();
     const lp = $('#layersPanel'); if (lp) lp.remove();
     S.board = WB.ensureLayers(S.data.boards[id]); S.sel = []; S.tool = 'select'; S.panel = null; S.flyout = null; S.pending = null; S.editing = null; S.ruler = null; S.laser = [];
     S.data.order = [id].concat(S.data.order.filter(x => x !== id));
@@ -2436,7 +2447,20 @@
     toast('Slide ' + (i + 1) + ' copied to slide ' + (i + 2) + ' with ' + copy.length + ' object' + (copy.length === 1 ? '' : 's'));
   }
   S.dupFrame = dupFrame;
-  function addFrame() { const b = S.board; b.frames = b.frames || []; const f = WB_SLIDES.newFrame(b.frames, center(), Math.round(Math.min(1600, Math.max(480, (W / b.view.z) * 0.7)))); b.frames.push(f); commit(); draw(); toast('Slide ' + b.frames.length + ' added. Move the content inside the blue frame.'); return f; }
+  function addFrame() {
+    const b = S.board; b.frames = b.frames || [];
+    const f = WB_SLIDES.newFrame(b.frames, center(), Math.round(Math.min(1600, Math.max(480, (W / b.view.z) * 0.7))));
+    /* a new slide goes beside the last one, not on top of it: two frames in the same place drew their outlines and labels over each
+       other, so the board looked like it had one slide and the second could not be worked on */
+    const last = b.frames[b.frames.length - 1];
+    if (last) { f.x = last.x + last.w + Math.round(f.w * 0.12); f.y = last.y; }
+    b.frames.push(f);
+    commit();
+    /* bring the new slide into view only when it would sit off screen, so adding one does not throw away where the user was looking */
+    const v = b.view, vis = { x: -v.x / v.z, y: -v.y / v.z, w: W / v.z, h: H / v.z };
+    if (f.x + f.w > vis.x + vis.w || f.y + f.h > vis.y + vis.h || f.x < vis.x || f.y < vis.y) { const c = WB_SLIDES.cameraFor(f, W, H, 0.06); b.view = { x: c.x, y: c.y, z: Math.min(c.z, v.z) }; }
+    draw(); toast('Slide ' + b.frames.length + ' added. Move the content inside the blue frame.'); return f;
+  }
   function slideshow(mode) {
     const fr = S.board.frames || []; if (!fr.length) { toast('Add a slide frame first (More, Add slide frame)'); return; }
     closeMenu(); const home = Object.assign({}, S.board.view); const sh = S.show = { i: 0, mode: mode || 'pan', busy: false, reveal: 0 };

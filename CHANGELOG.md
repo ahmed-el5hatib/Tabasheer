@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.35 (2 Jan 2027)
+
+- A new slide frame lands beside the last one instead of on top of it. Two frames added in a row sat at exactly the same place, so their outlines and labels were drawn over each other: the board looked like it had one slide, the label read as doubled text, and there was no way to tell the second slide existed. Each new frame now goes to the right of the last one with a gap, and the view moves to it only when it would land off screen.
+
+
+- Duplicating a board in the gallery can be undone. The copy appears with a toast that offers Undo for a few seconds, so a duplicate made by mistake does not have to be found and deleted by hand.
+
+
+- Deleting a board can be undone straight away. It still asks first, and the question now says what happens instead of "this cannot be undone": the board and everything on it go, and the toast after it offers Undo, which puts the board back where it was in the list with its contents.
+
+
 ## 1.3.34 (2 Jan 2027)
 
 - Renaming a slide and writing its presenter notes are undoable. Both changed the board file without recording a step, so undo after either one jumped back over it to an older state of the board instead of taking the change away. Each records a step now, and the frames panel redraws with the restored name and note.
